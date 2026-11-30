@@ -295,7 +295,7 @@ step test from now on (slides).
 
 | Date | Change |
 | :--- | :--- |
-| 2026-11-29 | `STEER4` (D term capped at 0.04 against the wobble at curve exits and rejoins); track anticlockwise run `03-07-23`: worst swing 0.29 (before 0.57); offline 157 checks |
+| 2026-11-29 | `STEER4` (D term capped at 0.04 against the wobble at curve exits and rejoins); track anticlockwise run `03-07-23`: worst swing 0.29 (before 0.57); clockwise run `03-09-52` as calm as before or calmer (worst 0.32); offline 157 checks |
 | 2026-11-29 | `ARC15` (`ARC14` for passing left too); track anticlockwise run `02-51-03`: user: all cups and recoveries perfect; offline 156 checks |
 | 2026-11-29 | `ARC14` (passing right: turn in row by the crossing angle, 140 steep to 175 flat); track: curve cup good, straights short / too far; offline 155 checks |
 | 2026-11-29 | `ARC13` (straights turn in at row 160; turn in ends when the lane is found again); track 7 of 7 swerves back, user: curve perfect, straights too far / odd turn; offline 154 checks |
