@@ -295,6 +295,7 @@ step test from now on (slides).
 
 | Date | Change |
 | :--- | :--- |
+| 2026-11-29 | `ARC11` (turns in place with the motor trim: the clockwise turn in rolled past the middle), `AVOID5` (swerve starts at 28 cm); track: clockwise with `ARC9` 4 of 5 swerves back on the lane, user: too far; offline 152 checks |
 | 2026-11-29 | `ARC10` (`ARC_MIN` 1.5 s: the old border under the nose at 1.0 s read as the crossing); track: anticlockwise 9 of 10 swerves in the middle; offline 151 checks |
 | 2026-11-26 | `ARC9` (swerve curve with the motor trim: passing right 0.29 / 0.39, as tight as passing left), `tape_row` in `steps.csv`; offline 149 checks, track tests follow |
 | 2026-11-26 | `ARC8` part 2 (in a curve a lane edge leaving the image no longer ends the curve: it was the near border), `COCK3` (port 8080 opens at once, the robot side loads behind it); offline only, 148 checks |

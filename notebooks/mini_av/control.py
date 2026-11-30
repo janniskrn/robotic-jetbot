@@ -17,6 +17,13 @@ def turn_speed(elapsed):
     return config.TURN_KICK[0] if elapsed < config.TURN_KICK[1] else config.TURN_SPEED
 
 
+def spin_wheels(spin):
+    """(left, right) of a turn in place, spin + turns right. The stronger left motor gets MOTOR_TRIM less, the right
+    one more, both ways round: without it a right turn pivoted on the slow right wheel and rolled forward (ARC11)"""
+    trim = config.MOTOR_TRIM if spin > 0 else -config.MOTOR_TRIM
+    return round(spin + trim, 3), round(-spin + trim, 3)
+
+
 def limit_change(target, current, up_rate, down_rate, dt):
     """Moves current toward target by at most up_rate (rising) or down_rate (falling) per second"""
     if target > current:
@@ -108,7 +115,7 @@ class Controller(object):
         spin = toward * turn_speed(elapsed)
         if phase == 'turn_back':
             spin = -spin
-        return spin, -spin
+        return spin_wheels(spin)
 
     def stop(self, phase, elapsed):
         """Returns (left, right) in front of a cup (decision.STOP_PHASES): brake = a short reverse pulse (at 0 the

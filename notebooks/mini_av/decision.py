@@ -50,11 +50,11 @@ def cup_ahead(percept):
     return None
 
 
-def cup_close(percept):
-    """True if the obstacle model sees a cup and the nearest one in the way is within the trigger distance"""
+def cup_close(percept, cm=config.OBSTACLE_CM):
+    """True if the obstacle model sees a cup and the nearest one in the way is within cm (the stop's or the swerve's)"""
     cup = cup_ahead(percept)
     return (percept['cup_visible'] >= config.OBSTACLE_VISIBLE_THRESHOLD
-            and cup is not None and band_cm(cup) <= config.OBSTACLE_CM)
+            and cup is not None and band_cm(cup) <= cm)
 
 
 def cup_near(percept):
@@ -218,7 +218,8 @@ class Decision(object):
     # --- ROAD_FOLLOWING, SLOW_DOWN, STOP ---
 
     def update_driving(self, percept, now):
-        self.close_frames = count(self.close_frames, cup_close(percept))
+        trigger = config.OBSTACLE_CM if self.stop_only else config.AVOID_CM  # the swerve starts closer (AVOID5)
+        self.close_frames = count(self.close_frames, cup_close(percept, trigger))
         if self.stop_only:
             self.update_stop_only(percept, now)
             if self.state == STOP:
@@ -278,7 +279,7 @@ class Decision(object):
     # --- ROAD_RECOVERY ---
 
     def update_recovery(self, percept, now):
-        self.close_frames = count(self.close_frames, cup_close(percept))
+        self.close_frames = count(self.close_frames, cup_close(percept, config.AVOID_CM))
         if self.close_frames >= config.OBSTACLE_FRAMES:  # the swerve did not get past the cup: swerve again (RECOV2)
             self.enter(OBSTACLE_AVOIDANCE, now)
             return

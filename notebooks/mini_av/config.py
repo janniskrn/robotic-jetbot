@@ -48,7 +48,9 @@ OBSTACLE_VISIBLE_THRESHOLD = 0.5  # obstacle model probability above which a cup
 CUP_SIZE_CM = 405.0
 BAND_CUT_ROW = 222 / 224.0  # a band reaching this row is cut off by the image edge: right in front of the robot
 APPROACH_CM = 65.0         # a cup in the lane this close slows the robot (SLOW_DOWN)
-OBSTACLE_CM = 40.0         # a cup in the lane this close starts the swerve (the robot rolls on about 15 cm)
+OBSTACLE_CM = 40.0         # stop-only: a cup in the lane this close stops the robot (it rolls on about 15 cm)
+AVOID_CM = 28.0            # a cup in the lane this close starts the swerve: 30 % closer than 40 cm, a tighter turn
+                           # around the cup (AVOID5)
 OBSTACLE_CLEAR_CM = 60.0   # the cup counts as gone when no band is this close (hysteresis)
 OBSTACLE_FRAMES = 4        # steps in a row with a close cup before the robot counts as blocked
 OBSTACLE_CLEAR_FRAMES = 5  # steps in a row with the cup gone before it drives on (stop_only)
