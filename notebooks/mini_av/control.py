@@ -126,7 +126,8 @@ class Controller(object):
     def park(self, phase, side, elapsed, lot_x, nudge=0, shift=0.0):
         """Returns (left, right) in PARKING after the pass (decision.PARK_PHASES): brake = reverse pulse, then off;
         turn = in place toward the lot's side; align = a short turn in place (nudge -1 left, +1 right) or standing
-        still (0); turn_back = in place back along the lane; shift = straight forward (shift > 0) or backward; enter = slowly forward, steered to the lot tape's center lot_x"""
+        still (0); turn_back = in place back along the lane; shift = straight forward (shift > 0) or backward;
+        enter = slowly forward, steered so the lot's middle lot_x stays at PARK_MID_X (straight on without it)"""
         if phase == 'turn':
             spin = (-1.0 if side == 'left' else 1.0) * turn_speed(elapsed)
             return spin, -spin
@@ -139,7 +140,7 @@ class Controller(object):
             speed = config.PARK_SPEED if shift > 0 else -config.PARK_SPEED
             return speed, speed
         if phase == 'enter':
-            self.steering = 0.0 if lot_x is None else config.PARK_KP * (lot_x - config.PARK_CENTER_X)
+            self.steering = 0.0 if lot_x is None else config.PARK_KP * (lot_x - config.PARK_MID_X)
             self.speed = config.PARK_SPEED
             return self.wheels()
         return self.stop('brake', elapsed)

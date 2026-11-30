@@ -89,7 +89,7 @@ def wheel_command(state, percept, decision, controller, dt, now):
     if state == PARKING:  # brake beside the lot, turn to it, drive in
         lot = percept['lot']
         return controller.park(decision.park_phase, decision.park_side, now - decision.phase_since,
-                               lot[4] if lot else None, decision.nudge, decision.shift)
+                               lot[5] if lot else None, decision.nudge, decision.shift)
     return None
 
 
@@ -117,7 +117,8 @@ def step_values(t, dt, state, percept, decision, controller, left, right, volts)
                        PARKING: decision.park_phase, LEAVE_PARKING: decision.leave_phase}.get(state, ''),
                 tape_row=percept['tape_row'], lot_visible=percept['lot_visible'],
                 lot_x=percept['lot'][0] if percept['lot'] else None, lot_row=percept['lot'][1] if percept['lot'] else None,
-                lot_pixels=percept['lot'][2] if percept['lot'] else 0)
+                lot_pixels=percept['lot'][2] if percept['lot'] else 0,
+                lot_middle=percept['lot'][5] if percept['lot'] else None)
 
 
 def run(name, seconds, baseline=False, use_curve=True, stop_event=None, stop_only=False, pass_side=None, on_step=None,

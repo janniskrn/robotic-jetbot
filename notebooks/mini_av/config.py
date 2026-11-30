@@ -123,10 +123,11 @@ PARK_VISIBLE_THRESHOLD = 0.5  # park model probability above which the yellow ta
 PARK_NEAR_ROW = 0.55       # the lot's lowest tape row (mask) from which it is near: the pass beside it starts (the
                            # near corner reaches about 0.57-0.72 before it leaves the image at the side)
 PARK_FRAMES = 2            # steps in a row with the lot near before the pass starts
-PARK_PASS = {'left': 1.55, 'right': 0.55}  # seconds of lane following at SPEED_SHARP from there until the robot is
+PARK_PASS = {'left': 1.5, 'right': 0.55}  # seconds of lane following at SPEED_SHARP from there until the robot is
                            # beside the lot, by the lot's side. Left (clockwise): 1.6 drove too far (user, run park_in1,
                            # lot x -0.10 after squaring up; PARK5), 1.45 lot x 0.03 (park_cycle2): both runs give 1.55
-                           # from the trigger to the right place (PARK11). Right (anticlockwise):
+                           # from the trigger to the right place (PARK11), park_cycle6 with 1.55 was early: 1.5 (PARK12).
+                           # Right (anticlockwise):
                            # 1.45 drove too far twice (lot x 0.80, 0.84): the pale lot in the window glare is seen
                            # later; about 1.15 s per unit of x (PARK8)
 PARK_TURN_MAX = 2.5        # seconds the turn toward the lot may take (it ends when the lane edge ahead looks horizontal)
@@ -136,8 +137,10 @@ PARK_NUDGE = (0.33, 0.05)  # wheel speed and seconds of one small turn while squ
                            # (the turn overshoots about 14 degrees, turn test 04-53-10; PARK5, PARK11)
 PARK_NUDGE_WAIT = 0.35     # seconds standing still before the angle is read again (camera lag about 0.15 s)
 PARK_ALIGN_MAX = 3.0       # seconds the squaring up may take; then the robot drives in as it stands
-PARK_OFF = 0.08           # squared up, the P's center further than this from PARK_CENTER_X (about 3 cm): line up
-                           # again (0.2 let the robot drive in up to 8 cm off; user: not clean enough, PARK11)
+PARK_OFF = 0.08           # squared up, the lot's middle further than this from PARK_MID_X (about 3 cm): line up
+                           # again (0.2 let the robot drive in up to 8 cm off; user: not clean enough, PARK11). The
+                           # P's own target was taken inside the lot (-0.04); squared up in front it reads 0.05
+                           # when centered, so park_cycle6 lined up twice too often and gave up (PARK12)
 PARK_RETRIES = 2           # times the robot lines up again before it gives up (PARK7)
 PARK_SHIFT_PER_X = 1.15    # seconds of driving along the lane per unit of the lot's offset (0.15 s of pass moved the
                            # lot 0.13 in x; 2.0 backed up 27 cm too far, park_cycle3_ccw; PARK8)
@@ -145,9 +148,10 @@ PARK_SHIFT_MAX = 2.0       # seconds one shift may take
 TURN_BACK_SPEED = 0.35     # wheel speed of the turns onto the lane (leaving, lining up again): at 0.28-0.33 the turn
                            # stalled after about 20 degrees (run park_cycle1, PARK7)
 PARK_SPEED = 0.30          # driving into the lot, slowly (the robot does not move below about 0.27)
-PARK_KP = 0.10             # steering per unit of the P's center x (from PARK_CENTER_X) while driving in: the mean
-                           # of all lot tape drifted with a lot corner coming into view (park_cycle5_ccw, PARK10)
-PARK_CENTER_X = -0.04      # the P's center x with the robot parked perfectly (placed by the user, PARK5, PARK10)
+PARK_KP = 0.15             # steering per unit of the lot's middle x (from PARK_MID_X) while driving in: the robot
+                           # follows the lot's center line like a lane (PARK12); without a middle in view straight on
+PARK_MID_X = 0.05          # the lot's middle x (park_mask.MID_ROW) with the robot squared up in front of the lot and
+                           # centered (park_cycle2, which parked like the user's perfect pose; PARK12)
 PARK_STOP_TOP = 0.51       # the lot tape's highest row (the top of the P) at which the robot stops: parked perfectly
                            # it is at 0.56; 0.52 stopped at 0.58, about 1 cm too far (park_cycle2; PARK3, PARK5, PARK8)
 PARK_ENTER_MAX = 2.5       # seconds driving in may take

@@ -422,7 +422,7 @@ class Decision(object):
         """Squared up: drive in if the lot is straight ahead; else turn back along the lane, shift by its offset and
         turn to it again (PARK7). Facing a lot on the left (clockwise), the lane runs on to the right: a lot right of
         center is further along it, so the shift goes forward"""
-        offset = None if lot is None else lot[4] - config.PARK_CENTER_X
+        offset = None if lot is None or lot[5] is None else lot[5] - config.PARK_MID_X
         if offset is None or abs(offset) <= config.PARK_OFF:
             self.lot_seen_at = now
             self.next_park_phase(now)
