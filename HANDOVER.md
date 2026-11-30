@@ -26,8 +26,8 @@ S1j), `notebooks/mini_av/STATE_MACHINE.md`.
   1. Swerve done (user 2026-11-29: clockwise good, anticlockwise run `02-51-03` all cups and recoveries perfect).
   2. The wobble at curve exits and after rejoins: `STEER4` caps the D term at 0.04 (it was twice the P term and up to
      0.11 in the swings). Anticlockwise run `03-07-23`: worst swing 0.29 (before 0.57), 7 of 7 swerves ok; clockwise
-     run `03-09-52`: worst 0.32, 7 of 7 ok. Open: the user's verdict on the track (measure with
-     `usb/logs/session_tools_2026-11-29/exit_swing.py <log folder>`).
+     run `03-09-52`: worst 0.32, 7 of 7 ok. Done (user 2026-11-29). Measure swings with
+     `usb/logs/session_tools_2026-11-29/exit_swing.py <log folder>`.
 - Tools (USB `usb/logs/session_tools_2026-11-26/`): `rate.py` (one line per swerve: curve time to the crossing, turn
   in row, lane_x after), `rejoin_pos.py` (position in the lane after the rejoin from the frames), `sharp_exit.py`
   (swing after sharp curves), `yaw.py` (turn from the frames; too noisy, not used).
