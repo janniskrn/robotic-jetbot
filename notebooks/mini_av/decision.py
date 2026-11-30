@@ -181,7 +181,7 @@ class Decision(object):
         self.halt_reason = None   # why PARKING ended the run
         self.park_side = 'left'   # where the lot is: the side the robot turns to
         self.lot_seen_at = None   # last time the lot's tape was in view while driving in
-        self.nudge = 0            # squaring up: -1 small turn left, +1 right, 0 standing still to look (PARK4)
+        self.nudge = 0            # squaring up: turn left (-1 one wheel, -2 both), right (+1, +2), 0 standing to look
         self.nudge_since = 0.0
         self.park_tries = 0       # times lined up again in this parking
         self.shift = 0.0          # seconds to drive along the lane: + forward, - backward
@@ -381,7 +381,7 @@ class Decision(object):
         elif phase == 'turn':
             toward = -1 if self.park_side == 'left' else 1
             angle = percept['tape_angle']
-            if reached_horizontal(angle, toward, config.TURN_EARLY) or edge_left_view(self.edge_angle, angle, toward):
+            if reached_horizontal(angle, toward, config.PARK_TURN_EARLY) or edge_left_view(self.edge_angle, angle, toward):
                 self.nudge, self.nudge_since = 0, now
                 self.next_park_phase(now)
             elif elapsed >= config.PARK_TURN_MAX:
@@ -389,7 +389,7 @@ class Decision(object):
             self.edge_angle = angle
         elif phase == 'align':
             if self.square_up(percept['tape_angle'], elapsed, now):
-                self.line_up(percept['lot'], now)
+                self.line_up(percept['lot'], percept['tape_angle'], now)
         elif phase == 'turn_back':
             if elapsed >= config.LEAVE_TURN_MIN and lane_found(percept, config.TURN_IN_CENTERED):
                 self.park_phase, self.phase_since = 'shift', now
@@ -418,17 +418,18 @@ class Decision(object):
         elif not self.nudge and now - self.nudge_since >= config.PARK_NUDGE_WAIT:
             if angle is None or abs(angle) <= config.PARK_ALIGN_DEG or elapsed >= config.PARK_ALIGN_MAX:
                 return True
-            self.nudge, self.nudge_since = (1 if angle > 0 else -1), now
+            size = 2 if abs(angle) > config.PARK_FINE_DEG else 1  # far off: both wheels, near: one (PARK14)
+            self.nudge, self.nudge_since = (size if angle > 0 else -size), now
         return False
 
-    def line_up(self, lot, now):
+    def line_up(self, lot, angle, now):
         """Squared up: drive in if the lot is straight ahead; else turn back along the lane, shift by its offset and
         turn to it again (PARK7). Facing a lot on the left (clockwise), the lane runs on to the right: a lot right of
         center is further along it, so the shift goes forward"""
         if lot is None or lot[4] is None:  # never drive in blind
             self.park_halt('parking: the lot is not in view after the turn', now)
             return
-        offset = lot[4] - config.PARK_MID_X
+        offset = lot[4] - config.PARK_MID_PER_DEG * (angle or 0.0) - config.PARK_MID_X  # sideways only (PARK14)
         if abs(offset) <= config.PARK_OFF:
             self.lot_seen_at = now
             self.next_park_phase(now)

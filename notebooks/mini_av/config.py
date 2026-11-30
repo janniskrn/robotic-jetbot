@@ -131,12 +131,18 @@ PARK_PASS = {'left': 1.5, 'right': 0.55}  # seconds of lane following at SPEED_S
                            # 1.45 drove too far twice (lot x 0.80, 0.84): the pale lot in the window glare is seen
                            # later; about 1.15 s per unit of x (PARK8)
 PARK_TURN_MAX = 2.5        # seconds the turn toward the lot may take (it ends when the lane edge ahead looks horizontal)
+PARK_TURN_EARLY = 20.0     # the turn to the lot ends this many degrees before the lane edge ahead is horizontal: it
+                           # rolls on 14 (left) to 19 (right) degrees (park_cycle7_ccw, PARK14)
 PARK_ALIGN_DEG = 2.0       # the lane edge ahead within this many degrees of horizontal: square to the lot (PARK4)
+PARK_FINE_DEG = 5.0        # further off than this a nudge uses both wheels (about 5 degrees), closer one wheel (about 1)
 PARK_NUDGE = (0.33, 0.05)  # wheel speed and seconds of one small turn while squaring up, on one wheel (the other
                            # stands): both wheels turned 2-10 degrees per nudge (park_cycle5_ccw), one wheel about half
                            # (the turn overshoots about 14 degrees, turn test 04-53-10; PARK5, PARK11)
 PARK_NUDGE_WAIT = 0.35     # seconds standing still before the angle is read again (camera lag about 0.15 s)
-PARK_ALIGN_MAX = 3.0       # seconds the squaring up may take; then the robot drives in as it stands
+PARK_ALIGN_MAX = 5.0       # seconds the squaring up may take (3.0 ran out at 3-8 degrees off, PARK14)
+PARK_MID_PER_DEG = 0.019   # the lot's middle x moves this much per degree of the lane edge's angle: the heading part,
+                           # taken out before the offset is judged (-0.27 at -10.9 degrees, -0.11 at -2.7: both -0.06;
+                           # park_cycle7_ccw, PARK14)
 PARK_OFF = 0.08           # squared up, the lot's middle further than this from PARK_MID_X (about 3 cm): line up
                            # again (0.2 let the robot drive in up to 8 cm off; user: not clean enough, PARK11). The
                            # P's own target was taken inside the lot (-0.04); squared up in front it reads 0.05
