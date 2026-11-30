@@ -129,12 +129,12 @@ PARK_PASS = {'left': 1.45, 'right': 0.55}  # seconds of lane following at SPEED_
                            # 1.45 drove too far twice (lot x 0.80, 0.84): the pale lot in the window glare is seen
                            # later; about 1.15 s per unit of x (PARK8)
 PARK_TURN_MAX = 2.5        # seconds the turn toward the lot may take (it ends when the lane edge ahead looks horizontal)
-PARK_ALIGN_DEG = 1.5       # the lane edge ahead within this many degrees of horizontal: square to the lot (PARK4)
+PARK_ALIGN_DEG = 3.0       # the lane edge ahead within this many degrees of horizontal: square to the lot (PARK4)
 PARK_NUDGE = (0.33, 0.05)  # wheel speed and seconds of one small turn in place while squaring up (the turn overshoots
                            # about 14 degrees, turn test 04-53-10; 0.35 for 0.08 s turned about 10 degrees, PARK5)
 PARK_NUDGE_WAIT = 0.35     # seconds standing still before the angle is read again (camera lag about 0.15 s)
 PARK_ALIGN_MAX = 3.0       # seconds the squaring up may take; then the robot drives in as it stands
-PARK_OFF = 0.2             # squared up, the lot tape's center further than this from PARK_CENTER_X: line up again
+PARK_OFF = 0.2             # squared up, the P's center further than this from PARK_CENTER_X: line up again
 PARK_RETRIES = 2           # times the robot lines up again before it gives up (PARK7)
 PARK_SHIFT_PER_X = 1.15    # seconds of driving along the lane per unit of the lot's offset (0.15 s of pass moved the
                            # lot 0.13 in x; 2.0 backed up 27 cm too far, park_cycle3_ccw; PARK8)
@@ -142,8 +142,9 @@ PARK_SHIFT_MAX = 2.0       # seconds one shift may take
 TURN_BACK_SPEED = 0.35     # wheel speed of the turns onto the lane (leaving, lining up again): at 0.28-0.33 the turn
                            # stalled after about 20 degrees (run park_cycle1, PARK7)
 PARK_SPEED = 0.30          # driving into the lot, slowly (the robot does not move below about 0.27)
-PARK_KP = 0.10             # steering per unit of the lot tape's center x (from PARK_CENTER_X) while driving in
-PARK_CENTER_X = -0.03      # the lot tape's center x with the robot parked perfectly (placed by the user, PARK5)
+PARK_KP = 0.10             # steering per unit of the P's center x (from PARK_CENTER_X) while driving in: the mean
+                           # of all lot tape drifted with a lot corner coming into view (park_cycle5_ccw, PARK10)
+PARK_CENTER_X = -0.04      # the P's center x with the robot parked perfectly (placed by the user, PARK5, PARK10)
 PARK_STOP_TOP = 0.51       # the lot tape's highest row (the top of the P) at which the robot stops: parked perfectly
                            # it is at 0.56; 0.52 stopped at 0.58, about 1 cm too far (park_cycle2; PARK3, PARK5, PARK8)
 PARK_ENTER_MAX = 2.5       # seconds driving in may take

@@ -89,7 +89,7 @@ def wheel_command(state, percept, decision, controller, dt, now):
     if state == PARKING:  # brake beside the lot, turn to it, drive in
         lot = percept['lot']
         return controller.park(decision.park_phase, decision.park_side, now - decision.phase_since,
-                               lot[0] if lot else None, decision.nudge, decision.shift)
+                               lot[4] if lot else None, decision.nudge, decision.shift)
     return None
 
 
