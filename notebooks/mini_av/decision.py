@@ -163,6 +163,7 @@ class Decision(object):
         self.last_tape_row = 0.0  # tape_row at the last step of the curve (ARC12)
         self.past_from = None     # the curve has ended: straight on until ARC_PAST after this time (ARC2, ARC4)
         self.turn_lane_at = None  # last time the lane was seen in turn_in
+        self.turn_unfound = False  # the turn in had a step without the lane found (ARC13)
         # the stop (stop_only)
         self.stop_phase = STOP_PHASES[0]
         self.backed = False       # backed up once in this stop
@@ -186,7 +187,7 @@ class Decision(object):
             self.avoid_phase, self.phase_since, self.edge_angle = AVOID_PHASES[0], now, None
             self.turn_cup_x, self.go_straight, self.tape_under = None, False, False
             self.turn_lane_at, self.cup_in_curve, self.crossed_at, self.past_from = None, False, None, None
-            self.last_tape_row = 0.0
+            self.last_tape_row, self.turn_unfound = 0.0, False
             self.curve_side = None  # decided at the end of the brake
         if state == STOP:
             self.stop_phase, self.phase_since, self.backed = STOP_PHASES[0], now, False
@@ -387,8 +388,13 @@ class Decision(object):
               and now - self.turn_lane_at >= config.TURN_PAST):
             self.avoid_phase, self.phase_since = TURN_BACK, now
             return False
-        return elapsed >= config.TURN_IN_MIN and (lane_found(percept, config.TURN_IN_CENTERED)
-                                                  or (lane_near(percept) and bends_our_way(percept, self.direction)))
+        found = lane_found(percept, config.TURN_IN_CENTERED)
+        # at the start the lane can look found while the robot crosses it at an angle: then only after TURN_IN_MIN;
+        # found again after a step without it, the turn ends at once instead of turning past it (ARC13)
+        if found and self.turn_unfound:
+            return True
+        self.turn_unfound = self.turn_unfound or not found
+        return elapsed >= config.TURN_IN_MIN and (found or (lane_near(percept) and bends_our_way(percept, self.direction)))
 
     def turn_back_done(self, percept, now, elapsed, toward):
         """The lane is just behind the turn, so the first lane near the middle is the right one"""

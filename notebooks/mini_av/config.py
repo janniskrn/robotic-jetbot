@@ -99,9 +99,9 @@ ARC_PAST_CURVE = 0.2       # cup in a curve: seconds straight on after the cross
 ARC_EARLY = 5.0            # tape angle (degrees) before horizontal at which the curve ends
 TAPE_UNDER_ROW = 215 / 224.0  # lowest tape at this row: the lane's border is under the robot's nose
 TAPE_PAST_ROW = 175 / 224.0   # lowest tape back above this row: the border is crossed
-TAPE_MIDDLE_ROW = 185 / 224.0  # straights: after the crossing, the far border down to this row: the robot is in the
-                               # lane's middle and turns in (ARC7; the border the turn out faces from the middle is at
-                               # rows 170-200). Not in curves: too early there (ARC8)
+TAPE_MIDDLE_ROW = 160 / 224.0  # straights: after the crossing, the far border down to this row: turn in; the robot
+                               # rolls on a few cm into the lane's middle (ARC7, ARC13: 185 rolled onto the far border
+                               # with the tighter curve, the rejoins rated good turned in at 156-161). Not in curves (ARC8)
 ARC_STRAIGHT_AFTER = 2.9   # seconds after which the curve goes straight (after ARC_TURN_MIN): no circling (ARC6)
 ARC_MAX = 8.0              # seconds the curve may take in all
 

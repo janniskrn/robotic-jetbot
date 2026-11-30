@@ -295,6 +295,7 @@ step test from now on (slides).
 
 | Date | Change |
 | :--- | :--- |
+| 2026-11-29 | `ARC13` (straights turn in at row 160; turn in ends when the lane is found again); track 7 of 7 swerves back, user: curve perfect, straights too far / odd turn; offline 154 checks |
 | 2026-11-29 | `ARC12` (`ARC11` undone; long turns speed up; far border mark one step ahead); offline 153 checks |
 | 2026-11-29 | `ARC11` (turns in place with the motor trim: the clockwise turn in rolled past the middle), `AVOID5` (swerve starts at 28 cm); track: clockwise with `ARC9` 4 of 5 swerves back on the lane, user: too far; offline 152 checks |
 | 2026-11-29 | `ARC10` (`ARC_MIN` 1.5 s: the old border under the nose at 1.0 s read as the crossing); track: anticlockwise 9 of 10 swerves in the middle; offline 151 checks |
