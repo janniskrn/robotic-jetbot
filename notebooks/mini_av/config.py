@@ -123,18 +123,21 @@ PARK_VISIBLE_THRESHOLD = 0.5  # park model probability above which the yellow ta
 PARK_NEAR_ROW = 0.55       # the lot's lowest tape row (mask) from which it is near: the pass beside it starts (the
                            # near corner reaches about 0.57-0.72 before it leaves the image at the side)
 PARK_FRAMES = 2            # steps in a row with the lot near before the pass starts
-PARK_PASS = {'left': 1.45, 'right': 0.55}  # seconds of lane following at SPEED_SHARP from there until the robot is
+PARK_PASS = {'left': 1.55, 'right': 0.55}  # seconds of lane following at SPEED_SHARP from there until the robot is
                            # beside the lot, by the lot's side. Left (clockwise): 1.6 drove too far (user, run park_in1,
-                           # lot x -0.10 after squaring up; PARK5), 1.45 lot x 0.03 (park_cycle2). Right (anticlockwise):
+                           # lot x -0.10 after squaring up; PARK5), 1.45 lot x 0.03 (park_cycle2): both runs give 1.55
+                           # from the trigger to the right place (PARK11). Right (anticlockwise):
                            # 1.45 drove too far twice (lot x 0.80, 0.84): the pale lot in the window glare is seen
                            # later; about 1.15 s per unit of x (PARK8)
 PARK_TURN_MAX = 2.5        # seconds the turn toward the lot may take (it ends when the lane edge ahead looks horizontal)
-PARK_ALIGN_DEG = 3.0       # the lane edge ahead within this many degrees of horizontal: square to the lot (PARK4)
-PARK_NUDGE = (0.33, 0.05)  # wheel speed and seconds of one small turn in place while squaring up (the turn overshoots
-                           # about 14 degrees, turn test 04-53-10; 0.35 for 0.08 s turned about 10 degrees, PARK5)
+PARK_ALIGN_DEG = 2.0       # the lane edge ahead within this many degrees of horizontal: square to the lot (PARK4)
+PARK_NUDGE = (0.33, 0.05)  # wheel speed and seconds of one small turn while squaring up, on one wheel (the other
+                           # stands): both wheels turned 2-10 degrees per nudge (park_cycle5_ccw), one wheel about half
+                           # (the turn overshoots about 14 degrees, turn test 04-53-10; PARK5, PARK11)
 PARK_NUDGE_WAIT = 0.35     # seconds standing still before the angle is read again (camera lag about 0.15 s)
 PARK_ALIGN_MAX = 3.0       # seconds the squaring up may take; then the robot drives in as it stands
-PARK_OFF = 0.2             # squared up, the P's center further than this from PARK_CENTER_X: line up again
+PARK_OFF = 0.08           # squared up, the P's center further than this from PARK_CENTER_X (about 3 cm): line up
+                           # again (0.2 let the robot drive in up to 8 cm off; user: not clean enough, PARK11)
 PARK_RETRIES = 2           # times the robot lines up again before it gives up (PARK7)
 PARK_SHIFT_PER_X = 1.15    # seconds of driving along the lane per unit of the lot's offset (0.15 s of pass moved the
                            # lot 0.13 in x; 2.0 backed up 27 cm too far, park_cycle3_ccw; PARK8)
@@ -155,8 +158,9 @@ PARK_INSIDE_ROW = 0.8      # standing in the lot, its tape reaches this row (par
 LEAVE_SPEED = 0.30         # backwards, slowly
 LEAVE_KP = 0.15            # backing out: steering per unit of the lot tape's x away from where it was at the start;
                            # open loop the robot yawed, the lot moving 0.17-0.30 in x (user: not straight; PARK9)
-LEAVE_LANE_ROW = 0.67      # backing out, the lane's near line (now ahead) up to this row: the robot is in the lane's
-                           # middle (0.66 when squared up before driving in, run park_in1)
+LEAVE_LANE_ROW = 0.70      # backing out, the lane's near line (now ahead) up to this row: the robot is in the lane's
+                           # middle (0.66 when squared up before driving in, run park_in1; 0.67 backed out about 10 %
+                           # too far: user, PARK11)
 LEAVE_BACK_MAX = 4.0       # seconds backing out may take (2.0 from a straight pose; 3.0 was too short from a pose 22 degrees off, park_cycle4_ccw)
 LEAVE_TURN_MIN = 0.4       # seconds of the turn before the lane counts (at the start it runs across the view)
 LEAVE_TURN_MAX = 3.0       # seconds the turn onto the lane may take

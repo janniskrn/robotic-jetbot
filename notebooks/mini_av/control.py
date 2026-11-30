@@ -130,9 +130,8 @@ class Controller(object):
         if phase == 'turn':
             spin = (-1.0 if side == 'left' else 1.0) * turn_speed(elapsed)
             return spin, -spin
-        if phase == 'align':
-            spin = nudge * config.PARK_NUDGE[0]
-            return spin, -spin
+        if phase == 'align':  # one wheel forward, the other standing: a smaller turn than both wheels (PARK11)
+            return (config.PARK_NUDGE[0] if nudge > 0 else 0.0), (config.PARK_NUDGE[0] if nudge < 0 else 0.0)
         if phase == 'turn_back':  # away from the lot's side, back along the lane
             spin = (1.0 if side == 'left' else -1.0) * config.TURN_BACK_SPEED
             return spin, -spin
