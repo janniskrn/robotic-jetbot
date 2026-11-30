@@ -123,13 +123,13 @@ PARK_VISIBLE_THRESHOLD = 0.5  # park model probability above which the yellow ta
 PARK_NEAR_ROW = 0.55       # the lot's lowest tape row (mask) from which it is near: the pass beside it starts (the
                            # near corner reaches about 0.57-0.72 before it leaves the image at the side)
 PARK_FRAMES = 2            # steps in a row with the lot near before the pass starts
-PARK_PASS = {'left': 1.5, 'right': 0.55}  # seconds of lane following at SPEED_SHARP from there until the robot is
+PARK_PASS = {'left': 1.5, 'right': 0.45}  # seconds of lane following at SPEED_SHARP from there until the robot is
                            # beside the lot, by the lot's side. Left (clockwise): 1.6 drove too far (user, run park_in1,
                            # lot x -0.10 after squaring up; PARK5), 1.45 lot x 0.03 (park_cycle2): both runs give 1.55
                            # from the trigger to the right place (PARK11), park_cycle6 with 1.55 was early: 1.5 (PARK12).
                            # Right (anticlockwise):
                            # 1.45 drove too far twice (lot x 0.80, 0.84): the pale lot in the window glare is seen
-                           # later; about 1.15 s per unit of x (PARK8)
+                           # later; about 1.15 s per unit of x (PARK8); 0.55 was 0.18 past in park_cycle10_ccw (PARK16)
 PARK_TURN_MAX = 2.5        # seconds the turn toward the lot may take (it ends when the lane edge ahead looks horizontal)
 PARK_TURN_EARLY = 20.0     # the turn to the lot ends this many degrees before the lane edge ahead is horizontal: it
                            # rolls on 14 (left) to 19 (right) degrees (park_cycle7_ccw, PARK14)
@@ -166,8 +166,9 @@ PARK_LOST = 0.5            # seconds without the lot's tape in view while drivin
 # Leaving the lot (PARK6): the run starts parked, backs out into the lane and turns the chosen way
 PARK_INSIDE_ROW = 0.8      # standing in the lot, its tape reaches this row (parked perfectly: the P to 0.85, the corners 0.99)
 LEAVE_SPEED = 0.30         # backwards, slowly
-LEAVE_KP = 0.15            # backing out: steering per unit of the lot tape's x away from where it was at the start;
-                           # open loop the robot yawed, the lot moving 0.17-0.30 in x (user: not straight; PARK9)
+LEAVE_KP = 0.6             # backing out: steering per unit of the P's x away from where it was at the start (PARK9);
+                           # 0.15 on the mean of all lot tape let the robot yaw 20 degrees (park_cycle11, PARK16)
+LEAVE_TURN_LIMIT = 0.1     # largest steering while backing out
 LEAVE_LANE_ROW = 0.70      # backing out, the lane's near line (now ahead) up to this row: the robot is in the lane's
                            # middle (0.66 when squared up before driving in, run park_in1; 0.67 backed out about 10 %
                            # too far: user, PARK11)

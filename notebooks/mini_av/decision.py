@@ -187,8 +187,8 @@ class Decision(object):
         self.shift = 0.0          # seconds to drive along the lane: + forward, - backward
         self.leave_phase = LEAVE_PHASES[0]
         self.line_under = False   # backing out: the lane's near line has come into view at the bottom
-        self.back_x = None        # backing out: the lot tape's x at the start, kept to back out straight (PARK9)
-        self.back_error = 0.0     # how far the lot tape's x is from back_x now (+ right: the robot yawed left)
+        self.back_x = None        # backing out: the P's x at the start, kept to back out straight (PARK9, PARK16)
+        self.back_error = 0.0     # how far the P's x is from back_x now (+ right: the robot yawed left)
         self.line_recovery = line_recovery
         self.stop_only = stop_only
         self.fixed_side = pass_side
@@ -457,9 +457,9 @@ class Decision(object):
         elapsed, row = now - self.phase_since, percept['tape_row']
         if self.leave_phase == 'back':
             lot = percept['lot']
-            if lot is not None:
-                self.back_x = lot[0] if self.back_x is None else self.back_x
-                self.back_error = lot[0] - self.back_x
+            if lot is not None:  # the P: the mean of all lot tape shifts as pieces leave the image's bottom (PARK16)
+                self.back_x = lot[5] if self.back_x is None else self.back_x
+                self.back_error = lot[5] - self.back_x
             self.line_under = self.line_under or row >= config.TAPE_PAST_ROW
             if self.line_under and 0 < row <= config.LEAVE_LANE_ROW:
                 self.leave_phase, self.phase_since = 'align', now
