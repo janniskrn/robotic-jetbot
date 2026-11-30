@@ -1,33 +1,34 @@
-# Handover (2026-11-26)
+# Handover (2026-11-29)
 
 For the next Claude session. Read this, then `CLAUDE.md` (6.1b where what is, 6.1c the cockpit is the entry point),
-`DECISIONS.md` (newest: COCK1-2, SPEED1-2, ARC2-8, PASS3, RECOV3, SIT4, STEER3 undone), `PLAN.md` section 6 (S1i,
+`DECISIONS.md` (newest: COCK1-2, SPEED1-2, ARC2-14, AVOID5, PASS3, RECOV3, SIT4, STEER3 undone), `PLAN.md` section 6 (S1i,
 S1j), `notebooks/mini_av/STATE_MACHINE.md`.
 
 **The team wants fast progress and simple solutions. Do not start the next step without the user's go.**
 
-## Start here (2026-11-26)
+## Start here (2026-11-29)
 
 - Everything is committed and pushed on `master`; no other branches of ours, no worktrees. The skill
   `presentation-html` was removed by the user (`.claude/SKILLS.md`).
-- Offline checks: `python3 -B /home/jetbot/usb/logs/test_avoid.py ~/jetbot/notebooks/mini_av` -> 148 of 148.
-- Every run and test starts in the cockpit (`http://<robot-ip>:8080`, service `jetbot-cockpit`, always on): drive
-  modes and options, motion tests, cup distance survey, last runs. Overlay 30 fps, drawn in its own process.
-- Driven and good (run `04-44-53`, 90 s clockwise): a cup in a curve is passed on its inside (`PASS3`), the curve
-  finds the road again (`ARC3`), the rejoin hands over in under 0.7 s (`RECOV3`), no line recovery.
-- Driven 2026-11-24 (`ARC5`, `ARC6`): straights rejoined a little or way too far (3 of 13 lost the lane), curves
-  mostly right. `ARC7` (turn in when the far border reaches `TAPE_MIDDLE_ROW` 185 of 224) driven 2026-11-26 (run
-  `04-59-58`): straights good (user), curves too early. `ARC8` (not driven yet): the mark only on straights; in a curve
-  the turn in is again 0.2 s (`ARC_PAST_CURVE`) after the crossing, and a lane edge leaving the image (the near
-  border under the nose: 2 of 4 curve swerves turned in on the edge) no longer ends the curve there.
-- `COCK3`: the cockpit opens port 8080 at once; after a restart the page waits about a minute for camera and models
-  instead of 'connection refused' in the SSH tunnel.
-- Next on the track, with the user:
-  1. A cup in a curve: rejoin in the middle (`ARC8`)? Too early: raise `ARC_PAST_CURVE` (0.2 s). Straights: too
-     far: lower `TAPE_MIDDLE_ROW`; at the edge: raise it. `usb/logs/session_tools_2026-11-22/swerves.py <log folders>` lists every swerve; `swerve_frames.py` the
-     saved frames with their tape row (`tape_row` is not in `steps.csv`).
-  2. Counterclockwise is not tested yet. Measure the swing after each rejoin with `wiggle.py <log folder>`.
-  3. Motion test `arc` (about 90 degrees in `ARC_TURN_MIN`?), lower priority now that the turn in is on a mark.
+- Offline checks: `python3 -B /home/jetbot/usb/logs/test_avoid.py ~/jetbot/notebooks/mini_av` -> 155 of 155 (X15-X18
+  replay logged runs; they need the `tape_row` column, logged since `ARC9`).
+- Every run and test starts in the cockpit (`http://<robot-ip>:8080`, service `jetbot-cockpit`, always on; `COCK3`:
+  the port opens at once, the robot side loads behind it). Claude can start runs itself:
+  `curl -X POST -H 'Content-Type: application/json' -d '{"job": "drive", "mode": "adaptive", "seconds": 60,
+  "stop_only": false, "pass_side": "auto"}' localhost:8080/start` (check the battery and that the lane is seen first).
+- Swerve state (user, clockwise, 3 cups: 2 on straights, 1 in the long curve, run `2026-11-30_02-39-43`): good turns
+  around the cups, less wobble, all 8 swerves back on the lane. The way there (DECISIONS `ARC9`-`ARC14`, `AVOID5`):
+  curve wheels with the motor trim (`ARC9`), crossing counts from 1.5 s (`ARC10`), turns in place equal again
+  (`ARC11` undone), long turns speed up and the far border mark looks one step ahead (`ARC12`), turn in at row 160 and
+  the turn in ends when the lane is found again (`ARC13`), passing right the turn in row follows the crossing angle
+  (`ARC14`), the swerve starts at 28 cm (`AVOID5`).
+- Next, with the user:
+  1. Anticlockwise with the same cups: `ARC9`-`ARC14` were tuned clockwise (passing right); passing left keeps row 160.
+  2. The wobble after the sharp curve is lane following, not the swerve (`sharp_exit.py`: lane_x -0.22..+0.11 after
+     it, as on 2026-11-23): a separate steering step, propose before changing.
+- Tools (USB `usb/logs/session_tools_2026-11-26/`): `rate.py` (one line per swerve: curve time to the crossing, turn
+  in row, lane_x after), `rejoin_pos.py` (position in the lane after the rejoin from the frames), `sharp_exit.py`
+  (swing after sharp curves), `yaw.py` (turn from the frames; too noisy, not used).
 - Week 4 deck (`presentation/week4.html`, `week4.pdf`, 11 pages): simplified on 2026-11-22 (`DECK4`), quotes the
   current code. After a code change run `python3 /home/jetbot/usb/logs/session_tools_2026-11-22/check_week4_code.py
   presentation/week4.html notebooks/mini_av` (`check.py` does not check this deck's code rows), then
