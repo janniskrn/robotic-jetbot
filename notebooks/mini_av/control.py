@@ -123,11 +123,13 @@ class Controller(object):
             return -config.BRAKE[0], -config.BRAKE[0]
         return 0.0, 0.0
 
-    def park(self, phase, side, elapsed, heading=0.0, nudge=0, shift=0.0):
+    def park(self, phase, side, elapsed, heading=0.0, nudge=0, slow=False):
         """Returns (left, right) in PARKING after the pass (decision.PARK_PHASES): brake = reverse pulse, then off;
-        turn = in place toward the lot's side; align = a short turn (nudge -1/-2 left, +1/+2 right) or standing
-        still (0); turn_back = in place back along the lane; shift = straight forward (shift > 0) or backward;
-        enter = slowly forward, holding the heading: the lane line's angle (> 0: turn right), 0 without it"""
+        turn = in place toward the lot's side, slow: as a pivot on the inner wheel; align = a short turn (nudge
+        -1/-2 left, +1/+2 right) or standing still (0); enter = slowly forward, holding the heading: the lane line's
+        angle (> 0: turn right), 0 without it"""
+        if phase == 'turn' and slow:  # the last part as a pivot on the inner wheel: half the rate, a short roll-on
+            return (0.0, config.PARK_PIVOT_SPEED) if side == 'left' else (config.PARK_PIVOT_SPEED, 0.0)
         if phase == 'turn':
             spin = (-1.0 if side == 'left' else 1.0) * turn_speed(elapsed)
             return spin, -spin
@@ -136,12 +138,6 @@ class Controller(object):
                 spin = config.PARK_NUDGE[0] if nudge > 0 else -config.PARK_NUDGE[0]
                 return spin, -spin
             return (config.PARK_NUDGE[0] if nudge > 0 else 0.0), (config.PARK_NUDGE[0] if nudge < 0 else 0.0)
-        if phase == 'turn_back':  # away from the lot's side, back along the lane
-            spin = (1.0 if side == 'left' else -1.0) * config.TURN_BACK_SPEED
-            return spin, -spin
-        if phase == 'shift':
-            speed = config.PARK_SPEED if shift > 0 else -config.PARK_SPEED
-            return speed, speed
         if phase == 'enter':
             self.steering = config.PARK_KA * heading
             self.speed = config.PARK_SPEED
@@ -157,8 +153,10 @@ class Controller(object):
             turn = clamp(config.LEAVE_KA * back_error, -config.LEAVE_TURN_LIMIT, config.LEAVE_TURN_LIMIT)
             # the left motor is stronger (MOTOR_TRIM < 0): backwards it, too, gets the smaller speed
             return -config.LEAVE_SPEED - config.MOTOR_TRIM + turn, -config.LEAVE_SPEED + config.MOTOR_TRIM - turn
+        if phase == 'align' and elapsed < config.BRAKE[1]:  # stop the backward roll at once (PARK26)
+            return config.BRAKE[0], config.BRAKE[0]
         if phase in ('align', 'square'):
-            return self.park('align', None, elapsed, None, nudge)
+            return self.park('align', None, elapsed, 0.0, nudge)
         spin = (1.0 if direction == 'cw' else -1.0) * config.TURN_BACK_SPEED
         return spin, -spin
 

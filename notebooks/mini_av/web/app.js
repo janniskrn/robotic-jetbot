@@ -43,7 +43,8 @@ const EDGES = [
   ['SLOW_DOWN', 'LINE_RECOVERY', { x: 110, y: 200 }],
   ['OBSTACLE_AVOIDANCE', 'HALT'], ['LINE_RECOVERY', 'HALT'],  // FOLLOW -> HALT only in baseline runs
   ['ROAD_FOLLOWING', 'PARKING'], ['SLOW_DOWN', 'PARKING'], ['PARKING', 'ROAD_FOLLOWING'], ['PARKING', 'HALT'],
-  ['IDLE', 'LEAVE_PARKING'], ['LEAVE_PARKING', 'ROAD_FOLLOWING', { x: 150, y: 270 }], ['LEAVE_PARKING', 'LINE_RECOVERY'],
+  ['IDLE', 'LEAVE_PARKING'], ['LEAVE_PARKING', 'ROAD_FOLLOWING', { x: 150, y: 270 }],
+  ['LEAVE_PARKING', 'HALT', { x: 380, y: 410 }], ['LEAVE_PARKING', 'LINE_RECOVERY'],
   ['HALT', 'IDLE', { x: 350, y: 560 }],
 ];
 
@@ -127,7 +128,12 @@ function renderHistory() {
   }).join('');
 }
 
-function updateStateMachine(name) {
+const PHASED = { PARKING: 'PARK', LEAVE_PARKING: 'LEAVE' };  // these nodes show their phase while active
+
+function updateStateMachine(name, phase) {
+  for (const [n, short] of Object.entries(PHASED)) {
+    $('n-' + n).querySelector('text').textContent = n === name && phase ? `${short}: ${phase}` : NODES[n][0];
+  }
   const known = name in NODES;
   if (known && name !== lastState) {
     if (lastState) flashEdge(lastState, name);
@@ -145,7 +151,7 @@ function render(s) {
   driving = s.mode === 'DRIVING';
   $('badge').textContent = name;
   $('badge').style.background = STATE_COLOR[name] || COLOR.gray;
-  updateStateMachine(name);
+  updateStateMachine(name, v.phase);
   put('phase', v.phase || (driving ? '' : 'motors off'));
   $('start').disabled = driving;
   $('leave-cw').disabled = driving;

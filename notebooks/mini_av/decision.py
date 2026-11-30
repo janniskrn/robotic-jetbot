@@ -32,8 +32,6 @@ TURN_BACK = 'turn_back'  # extra phase: turn_in went past the lane, turn the oth
 STOP_PHASES = ('brake', 'back', 'wait')  # standing in front of a cup: back up once if it is too close
 PARK_PHASES = ('pass', 'brake', 'turn', 'align', 'enter')  # on until beside the lot, stand, turn to it, square up,
                                                           # drive in (PARK1, PARK3, PARK4)
-# off-center after squaring up, the phases turn_back and shift run between align and turn (PARK7); next_park_phase
-# only steps through PARK_PHASES
 LEAVE_PHASES = ('back', 'align', 'turn', 'square')  # out of the lot backwards, square to the line, turn onto the lane,
                                                     # square along it (PARK6, PARK15, PARK21)
 PHASE_LIMITS = {'brake': config.AVOID_BRAKE, 'turn_out': config.TURN_OUT_MAX, 'arc': config.ARC_MAX,
@@ -195,14 +193,11 @@ class Decision(object):
         self.nudge_since = 0.0
         self.nudge_time = config.PARK_NUDGE[1]  # seconds of the next nudge: longer while nudges do not move it (PARK17)
         self.nudge_angle = None   # the angle when the last nudge started
-        self.park_tries = 0       # times lined up again in this parking
-        self.shift = 0.0          # seconds to drive along the lane: + forward, - backward
         self.leave_phase = LEAVE_PHASES[0]
         self.line_under = False   # backing out: the lane's near line has come into view at the bottom
         self.back_error = 0.0     # backing out: the lane line's angle, 0 until it is in view (+: turn right, PARK23)
         self.heading = 0.0        # driving in: the lane line's angle, 0 once it is out of view (+: turn right, PARK24)
-        self.turn_angle = None    # the turn to the lot: (last lane edge angle, time) for the turn rate (PARK25)
-        self.turn_coming = False  # the turn to the lot: the edge was seen on the side the turn comes from
+        self.turn_slow = False    # the turn to the lot is near horizontal: the slow one-wheel pivot (PARK25)
         self.line_recovery = line_recovery
         self.stop_only = stop_only
         self.fixed_side = pass_side
@@ -262,9 +257,7 @@ class Decision(object):
         if state == ROAD_RECOVERY:
             self.recover_seen_at = None
         if state == PARKING:
-            self.park_phase, self.phase_since, self.edge_angle, self.turn_angle = PARK_PHASES[0], now, None, None
-            self.turn_coming = False
-            self.park_tries = 0
+            self.park_phase, self.phase_since, self.edge_angle, self.turn_slow = PARK_PHASES[0], now, None, False
 
     def short_gap(self, now):
         """True if ROAD_RECOVERY saw the lane within LANE_LOST_TIMEOUT: a flicker, held into the curve like in
@@ -373,9 +366,10 @@ class Decision(object):
     # --- PARKING ---
 
     def update_parking(self, percept, now):
-        """pass: lane following on for PARK_PASS, the lot slides past at the side; brake: stand still; turn: in place
-        toward the lot until the lane edge ahead looks horizontal (about 90 degrees, as the swerve's turn out); enter:
-        slowly forward, steered to the lot tape's center, until the top of the P comes down to PARK_STOP_TOP (PARK3).
+        """pass: lane following on for PARK_PASS, the lot slides past at the side; brake: stand still; turn: one move
+        toward the lot, in place and the last PARK_TURN_SLOW degrees as a pivot, until the lane edge ahead is
+        PARK_TURN_EARLY before horizontal (PARK25); align: nudges only if still more than PARK_ALIGN_DEG off; enter:
+        slowly forward holding the heading, until the top of the P comes down to PARK_STOP_TOP (PARK3, PARK24, PARK26).
         Disarmed in the pass: drive on. A cup close ahead in the pass: stop, never swerve at the lot"""
         if self.park_phase == 'pass' and not self.armed():
             self.enter(ROAD_FOLLOWING, now)
@@ -396,7 +390,9 @@ class Decision(object):
         elif phase == 'turn':
             toward = -1 if self.park_side == 'left' else 1
             angle = percept['tape_angle']
-            if self.turn_done(angle, toward, now) or edge_left_view(self.edge_angle, angle, toward):
+            if angle is not None and 0 <= toward * angle <= config.PARK_TURN_SLOW:
+                self.turn_slow = True  # near horizontal: the slow pivot (PARK25)
+            if reached_horizontal(angle, toward, config.PARK_TURN_EARLY) or edge_left_view(self.edge_angle, angle, toward):
                 self.start_square_up(now)
                 self.next_park_phase(now)
             elif elapsed >= config.PARK_TURN_MAX:
@@ -404,16 +400,11 @@ class Decision(object):
             self.edge_angle = angle
         elif phase == 'align':
             if self.square_up(percept['tape_angle'], elapsed, now):
-                self.line_up(percept['lot'], percept['tape_angle'], now)
-        elif phase == 'turn_back':
-            if elapsed >= config.TURN_BACK_MIN and lane_found(percept, config.TURN_IN_CENTERED):
-                self.park_phase, self.phase_since = 'shift', now
-            elif elapsed >= config.LEAVE_TURN_MAX:
-                self.park_halt('parking: the turn back did not find the lane', now)
-        elif phase == 'shift':
-            if elapsed >= abs(self.shift):
-                self.park_phase, self.phase_since, self.edge_angle, self.turn_angle = 'turn', now, None, None
-                self.turn_coming = False
+                if percept['lot'] is None:  # never drive in blind
+                    self.park_halt('parking: the lot is not in view after the turn', now)
+                else:
+                    self.lot_seen_at = now
+                    self.next_park_phase(now)
         else:  # enter: hold the heading on the lane line while it is in view, then straight on (PARK24)
             self.heading = line_angle(percept) or 0.0
             lot = percept['lot']
@@ -425,21 +416,6 @@ class Decision(object):
                 self.park_halt('parking: lost the lot while driving in', now)
             elif elapsed >= config.PARK_ENTER_MAX:
                 self.park_halt('parking: the P did not come near', now)
-
-    def turn_done(self, angle, toward, now):
-        """The turn to the lot ends when the lane edge ahead will be horizontal after it rolls on PARK_TURN_LEAD: angle
-        + turn rate * lead has reached it (turning left the angle rises to 0, turning right it falls). The rate comes
-        from the last two angles; steep angles are another piece of tape, and so is a line seen first past the
-        horizontal (after a line-up shift the far lane line, PARK25)"""
-        if angle is None or abs(angle) >= config.LEAVE_LINE_ANGLE:
-            self.turn_angle = None
-            return False
-        self.turn_coming = self.turn_coming or toward * angle > 0  # first seen on the side the turn comes from
-        rate = 0.0
-        if self.turn_angle is not None and abs(angle - self.turn_angle[0]) < config.TURN_JUMP * 3:
-            rate = (angle - self.turn_angle[0]) / max(now - self.turn_angle[1], 1e-3)
-        self.turn_angle = (angle, now)
-        return self.turn_coming and toward * (angle + rate * config.PARK_TURN_LEAD) <= 0
 
     def start_square_up(self, now):
         self.nudge, self.nudge_since, self.nudge_time, self.nudge_angle = 0, now, config.PARK_NUDGE[1], None
@@ -459,25 +435,6 @@ class Decision(object):
             self.nudge_time = config.PARK_NUDGE[1] if moved else min(longest, self.nudge_time + step)
             self.nudge, self.nudge_since, self.nudge_angle = (size if angle > 0 else -size), now, angle
         return False
-
-    def line_up(self, lot, angle, now):
-        """Squared up: drive in if the lot is straight ahead; else turn back along the lane, shift by its offset and
-        turn to it again (PARK7). Facing a lot on the left (clockwise), the lane runs on to the right: a lot right of
-        center is further along it, so the shift goes forward"""
-        if lot is None or lot[4] is None:  # never drive in blind
-            self.park_halt('parking: the lot is not in view after the turn', now)
-            return
-        offset = lot[4] - config.PARK_MID_PER_DEG * (angle or 0.0) - config.PARK_MID_X  # sideways only (PARK14)
-        if abs(offset) <= config.PARK_OFF:
-            self.lot_seen_at = now
-            self.next_park_phase(now)
-        elif self.park_tries < config.PARK_RETRIES:
-            self.park_tries += 1
-            forward = (offset > 0) == (self.park_side == 'left')
-            self.shift = min(config.PARK_SHIFT_MAX, abs(offset) * config.PARK_SHIFT_PER_X) * (1 if forward else -1)
-            self.park_phase, self.phase_since = 'turn_back', now
-        else:
-            self.park_halt('parking: could not line up with the lot', now)
 
     def leave_lot(self, direction, now):
         """Called by drive.py at the start of a run in the lot: direction 'cw' or 'ccw' is the way round the lap"""
