@@ -23,7 +23,7 @@ MAX_DIFFERENCE = 0.05  # largest allowed output difference to PyTorch (measured:
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--task', choices=['lane', 'curve', 'obstacle'], required=True)
+    parser.add_argument('--task', choices=['lane', 'curve', 'obstacle', 'park'], required=True)
     args = parser.parse_args()
     model = load(args.task, allow_trt=False)
     example = torch.zeros((1, 3, 224, 224)).cuda().half()

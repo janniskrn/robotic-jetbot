@@ -18,6 +18,7 @@ const HINTS = {
   arc: 'open floor, about 1 m free ahead and to the right: measure the turned angle by hand (about 90 degrees)',
   turn: 'on the lane: turns left until the edge looks horizontal, then back right until the lane is found',
   swerve: 'on a straight with 1 m of lane ahead: turn out, curve, turn in',
+  u_turn: 'on the lane: turns left until the lane is found the other way round (drive the lap the other way)',
   cup_learn: 'the robot starts touching the cup and backs away (70 cm free behind it); 0 pulses: one look, motors off',
 };
 

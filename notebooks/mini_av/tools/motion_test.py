@@ -5,6 +5,8 @@
     python3 tools/motion_test.py swerve          # on a straight, 1 m of lane ahead: turn out, curve, turn in
     python3 tools/motion_test.py arc             # the swerve's curve for ARC_TURN_MIN: measure the angle by hand,
                                                  # it should be about 90 degrees
+    python3 tools/motion_test.py u_turn          # on the lane: turn left until the lane is found the other way round
+                                                 # (to drive the lap the other way, PARK1)
 
 Saves every frame with time, phase and measurements to usb/images/datasets/<time>_<test>_test.
 Start it from the cockpit (COCK1); the command line, inside the container from notebooks/mini_av, needs the
@@ -30,6 +32,7 @@ from recorder import DATASET_ROOT
 from safety import BatteryGuard, BatteryLow, CameraFrozen, MotorWatchdog, wait_for_new_frame
 
 HOLD_SECONDS = 2.0  # standing still after a move: the overshoot settles and can be seen in the frames
+U_TURN_MIN = 0.4    # seconds of the second quarter turn before the lane counts: at its start the lane runs across
 
 
 class Stopped(Exception):
@@ -62,6 +65,11 @@ def lane(elapsed, angle, found):
     return found
 
 
+def lane_after(seconds):
+    """Done when the lane is found, but not in the first `seconds`"""
+    return lambda elapsed, angle, found: elapsed >= seconds and found
+
+
 def curved(elapsed, angle, found):
     """The swerve's curve: about 90 degrees turned, then the edge ahead looks horizontal"""
     return elapsed >= config.ARC_TURN_MIN and reached_horizontal(angle, 1, config.ARC_EARLY)
@@ -76,6 +84,8 @@ TESTS = {
                ('hold', still, held, None)],
     'arc': [('arc', curve, lambda elapsed, angle, found: elapsed >= config.ARC_TURN_MIN, None),
             ('hold', still, held, None)],
+    'u_turn': [('out', spin(-1), horizontal(-1, config.TURN_EARLY), config.TURN_OUT_MAX),
+               ('around', spin(-1), lane_after(U_TURN_MIN), config.TURN_IN_MAX), ('hold', still, held, None)],
 }
 
 

@@ -8,8 +8,8 @@ MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)  # ImageNet statistics,
 STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
 
 # Outputs per task: lane = (lane_visible logit, lane_x); curve = CURVE_MODEL_CLASSES;
-# obstacle = (cup_visible logit, cup_row, cup_x), see OBST2
-TASK_OUTPUTS = {'lane': 2, 'curve': 5, 'obstacle': 3}
+# obstacle = (cup_visible logit, cup_row, cup_x), see OBST2; park = (lot_visible logit, lot_row, lot_x), see PARK1
+TASK_OUTPUTS = {'lane': 2, 'curve': 5, 'obstacle': 3, 'park': 3}
 CURVE_CLASSES = ['straight', 'gentle', 'sharp']  # how sharp: what speed and feedforward size use
 # The curve model also says which way the curve bends (DATA2); left = negative curve_value, like lane_x
 CURVE_MODEL_CLASSES = ['straight', 'gentle_left', 'sharp_left', 'gentle_right', 'sharp_right']

@@ -3,12 +3,16 @@
     python3 tools/train.py --task lane  --val <session name part> [--val ...]
     python3 tools/train.py --task curve --val <session name part>
     python3 tools/train.py --task obstacle --val <session name part>
+    python3 tools/train.py --task park --val <session name part>
 
 lane:  outputs lane_visible (yes/no) and lane_x; lane_x only counts on frames where the lane is visible.
 curve: straight / gentle / sharp, and left or right for a curve (vision.CURVE_MODEL_CLASSES); only frames
        that have a curve class. A mirrored image swaps left and right.
 obstacle: outputs cup_visible (yes/no), cup_row and cup_x; row and x only count on frames with a cup (OBST2).
        Frames of the cup sessions plus every OBSTACLE_OTHER_EVERY-th frame of the other sessions (no cups there).
+park:  outputs lot_visible (yes/no), lot_row and lot_x, from park_labels.csv (tools/park_label.py, PARK1). Every frame
+       of the sessions with the lot taped; of the older ones every PARK_OTHER_EVERY-th frame plus every frame with
+       yellow-looking spots (what is not the lot).
 
 Whole sessions are held out for validation (--val), never single frames: neighboring frames look
 almost the same, so a random split would make the result look better than it is.
@@ -33,6 +37,7 @@ import torch.nn.functional as F
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # the driving modules
 import config
 from recorder import DATASET_ROOT
+from park_label import LOT_TAPED
 from vision import CURVE_MODEL_CLASSES, build_model, curve_model_class, preprocess
 
 
@@ -44,6 +49,7 @@ CLASSES = len(CURVE_MODEL_CLASSES)
 MIRRORED = {'straight': 'straight', 'gentle_left': 'gentle_right', 'sharp_left': 'sharp_right',
             'gentle_right': 'gentle_left', 'sharp_right': 'sharp_left'}  # a mirrored curve bends the other way
 OBSTACLE_OTHER_EVERY = 4  # obstacle task: share of frames from sessions without cups (about 6000, all "no cup")
+PARK_OTHER_EVERY = 10     # park task: share of frames from the sessions before the lot was taped (all "no lot")
 BRIGHTNESS = 0.25      # random brightness change of up to +-25 %, for changing daylight
 CONTRAST = 0.25        # random contrast change of up to +-25 %
 
@@ -59,7 +65,8 @@ def device():
 def load_rows(root, task):
     """(image path, session name, label row) for every usable frame, by session"""
     rows = []
-    for labels_path in sorted(glob.glob(os.path.join(root, '*', 'labels.csv'))):
+    labels_name = 'park_labels.csv' if task == 'park' else 'labels.csv'
+    for labels_path in sorted(glob.glob(os.path.join(root, '*', labels_name))):
         session_dir = os.path.dirname(labels_path)
         session = os.path.basename(session_dir)
         if 'test' in session:
@@ -70,12 +77,20 @@ def load_rows(root, task):
                     continue
                 if task == 'obstacle' and '_cups_' not in session and i % OBSTACLE_OTHER_EVERY:
                     continue
+                if task == 'park' and (row['lot_visible'] == '' or (
+                        session < LOT_TAPED and i % PARK_OTHER_EVERY and row['lot_pixels'] == '0')):
+                    continue
                 rows.append((os.path.join(session_dir, row['frame']), session, row))
     return rows
 
 
 def target(task, row, flipped):
-    """Label as a float vector: lane = [visible, x], obstacle = [visible, row, x], curve = [class index]"""
+    """Label as a float vector: lane = [visible, x], obstacle and park = [visible, row, x], curve = [class index]"""
+    if task == 'park':
+        visible = float(row['lot_visible'])
+        lot_row = float(row['lot_row']) if visible else 0.0
+        x = float(row['lot_x']) if visible else 0.0
+        return [visible, lot_row, -x if flipped else x]
     if task == 'obstacle':
         visible = float(row['cup_visible'])
         cup_row = float(row['cup_row']) if visible else 0.0
@@ -121,7 +136,7 @@ def batches(rows, task, train):
 
 def loss_and_stats(task, out, y):
     """Loss plus counts for the metrics"""
-    if task in ('lane', 'obstacle'):
+    if task in ('lane', 'obstacle', 'park'):
         # first output: visible (yes/no); the others are positions that only count where something is visible
         visible = y[:, 0]
         loss = F.binary_cross_entropy_with_logits(out[:, 0], visible)
@@ -162,14 +177,15 @@ def run_epoch(model, rows, task, dev, optimizer=None):
                 total[key] = total[key] + value
     n = max(len(rows), 1)
     metrics = {'loss': total['loss'] / n, 'accuracy': total['correct'] / n}
-    if task in ('lane', 'obstacle'):
+    if task in ('lane', 'obstacle', 'park'):
         means = np.atleast_1d(total['error_sums']) / max(total['x_count'], 1)
-        names = ['lane_x'] if task == 'lane' else ['cup_row', 'cup_x']
+        names = {'lane': ['lane_x'], 'obstacle': ['cup_row', 'cup_x'], 'park': ['lot_row', 'lot_x']}[task]
         for name, value in zip(names, means):
             metrics[name + '_mean_error'] = float(value)
         metrics['false_visible'] = total['false_visible']
         metrics['missed_visible'] = total['missed_visible']
         metrics['visible_frames'] = total['x_count']
+        metrics['frames'] = len(rows)
     else:
         metrics['confusion'] = total['confusion'].tolist()  # rows: true class, columns: predicted
     return metrics
@@ -183,12 +199,16 @@ def score(task, metrics):
         return metrics['lane_x_mean_error'] + (1.0 - metrics['accuracy'])
     if task == 'obstacle':
         return metrics['cup_row_mean_error'] + (1.0 - metrics['accuracy'])
+    if task == 'park':  # most frames show no lot: missed lots and false lots count as shares of their own kind
+        negatives = max(metrics['frames'] - metrics['visible_frames'], 1)
+        return (metrics['lot_row_mean_error'] + metrics['missed_visible'] / max(metrics['visible_frames'], 1)
+                + metrics['false_visible'] / float(negatives))
     return metrics['loss']
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--task', choices=['lane', 'curve', 'obstacle'], required=True)
+    parser.add_argument('--task', choices=['lane', 'curve', 'obstacle', 'park'], required=True)
     parser.add_argument('--val', action='append', required=True, help='part of a session name held out for validation')
     parser.add_argument('--epochs', type=int, default=EPOCHS)
     parser.add_argument('--root', default=DATASET_ROOT)
