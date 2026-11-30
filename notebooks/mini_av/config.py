@@ -117,3 +117,10 @@ RECOVER_TURN = 0.04        # gentle turn while the lane is not seen
 RECOVER_CENTERED = 0.15    # |lane_x| below which the lane counts as found (and the lane mask sees the robot aligned)
 RECOVER_FRAMES = 5         # steps in a row with the lane found before normal following resumes
 RECOVER_TIMEOUT = 4.0      # seconds without finding the lane before LINE_RECOVERY
+
+# Parking (PARK1): the cockpit's "Park at next lot" button arms it; unarmed, the lot is only shown
+PARK_VISIBLE_THRESHOLD = 0.5  # park model probability above which the yellow tape is the lot
+PARK_NEAR_ROW = 0.55       # the lot's lowest tape row (mask) from which it is near: the pass beside it starts (the
+                           # near corner reaches about 0.57-0.72 before it leaves the image at the side)
+PARK_FRAMES = 2            # steps in a row with the lot near before the pass starts
+PARK_PASS = 1.6            # seconds of lane following at SPEED_SHARP from there until the robot is beside the lot

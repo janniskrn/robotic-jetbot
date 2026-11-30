@@ -134,6 +134,19 @@ class Handler(http.server.BaseHTTPRequestHandler):
             elif self.path == '/stop':
                 cockpit.stop_job()
                 self.send_json({'ok': True})
+            elif self.path == '/park':  # {"armed": true or false} (PARK1)
+                try:
+                    length = int(self.headers.get('Content-Length', 0))
+                    if not 0 <= length <= MAX_BODY:
+                        raise ValueError('body too large')
+                    body = json.loads(self.rfile.read(length).decode() or 'null')
+                    if not isinstance(body, dict) or not isinstance(body.get('armed'), bool):
+                        raise ValueError('expected {"armed": true or false}')
+                except ValueError as error:
+                    self.send_json({'error': str(error)}, 400)
+                    return
+                cockpit.arm_park(body['armed'])
+                self.send_json({'ok': True})
             elif self.path == '/start':
                 try:
                     length = int(self.headers.get('Content-Length', 0))

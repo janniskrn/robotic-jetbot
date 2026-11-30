@@ -10,6 +10,7 @@ const COLOR = { green: '#2ecc71', yellow: '#f1c40f', orange: '#e67e22', red: '#e
 const STATE_COLOR = {
   IDLE: COLOR.gray, ROAD_FOLLOWING: COLOR.green, SLOW_DOWN: COLOR.yellow, STOP: COLOR.yellow,
   OBSTACLE_AVOIDANCE: COLOR.orange, ROAD_RECOVERY: COLOR.orange, LINE_RECOVERY: COLOR.orange, HALT: COLOR.red,
+  PARKING: COLOR.yellow,
   MOTION_TEST: COLOR.yellow, CUP_LEARN: COLOR.yellow,
 };
 // what to set up before a job: by job, and by test for the motion tests
@@ -26,7 +27,7 @@ const HINTS = {
 // for the runs the cockpit starts (adaptive, with LINE_RECOVERY)
 const NODE_W = 110, NODE_H = 44, PAIR_GAP = 6;
 const NODES = {
-  STOP: ['STOP', 70, 70], SLOW_DOWN: ['SLOW', 250, 70],
+  STOP: ['STOP', 70, 70], SLOW_DOWN: ['SLOW', 250, 70], PARKING: ['PARKING', 500, 70],
   IDLE: ['IDLE', 70, 200], ROAD_FOLLOWING: ['FOLLOW', 250, 200], OBSTACLE_AVOIDANCE: ['AVOID', 430, 200],
   HALT: ['HALT', 630, 200], LINE_RECOVERY: ['LINE REC', 250, 330], ROAD_RECOVERY: ['ROAD REC', 430, 330],
 };
@@ -40,6 +41,8 @@ const EDGES = [
   ['OBSTACLE_AVOIDANCE', 'LINE_RECOVERY'], ['ROAD_FOLLOWING', 'LINE_RECOVERY'], ['LINE_RECOVERY', 'ROAD_FOLLOWING'],
   ['SLOW_DOWN', 'LINE_RECOVERY', { x: 110, y: 200 }],
   ['OBSTACLE_AVOIDANCE', 'HALT'], ['LINE_RECOVERY', 'HALT'],  // FOLLOW -> HALT only in baseline runs
+  ['ROAD_FOLLOWING', 'PARKING'], ['SLOW_DOWN', 'PARKING'], ['PARKING', 'ROAD_FOLLOWING'], ['PARKING', 'HALT'],
+  ['PARKING', 'LINE_RECOVERY', { x: 560, y: 330 }],
   ['HALT', 'IDLE', { x: 350, y: 560 }],
 ];
 
@@ -54,6 +57,7 @@ let lastState = null;
 let lastMessage = 0;
 let driving = false;
 let wasDown = false;  // the link was lost: reload the video once it is back
+let parkArmed = false;  // as the cockpit last said
 
 // --- bars ---
 function setSigned(id, v) {  // fill grows from the centre toward v (-1..1)
@@ -165,6 +169,12 @@ function render(s) {
   put('lane-aligned', yesNo(v.lane_aligned));
   put('cup-visible', fmt(v.cup_visible));
   put('band-cm', fmt(v.band_cm, 1));
+  parkArmed = Boolean(s.park_armed);
+  put('park-armed', yesNo(s.park_armed));
+  $('park').classList.toggle('armed', parkArmed);
+  put('park', parkArmed ? 'Parking armed: press to cancel' : 'Park at next lot');
+  put('lot-visible', fmt(v.lot_visible));
+  put('lot-pos', v.lot_x == null ? '-' : `${fmt(v.lot_x)} / ${fmt(v.lot_row)}`);
 
   put('time', fmt(v.time, 1));
   put('hz', v.dt > 0 ? fmt(1 / v.dt, 1) : '-');
@@ -276,6 +286,7 @@ $('start').onclick = () => send('/start', startBody());
 $('job').onchange = showOptions;
 $('test').onchange = showOptions;
 $('stop').onclick = stop;
+$('park').onclick = () => send('/park', { armed: !parkArmed });
 document.addEventListener('keydown', (e) => {  // Esc always stops; Space stops unless typing in a field
   const typing = ['INPUT', 'SELECT'].includes(document.activeElement.tagName);
   if (e.key === 'Escape' || (e.key === ' ' && !typing)) {

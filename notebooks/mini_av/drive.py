@@ -21,8 +21,8 @@ from jetbot import Camera, Robot
 import config
 from control import Controller
 from find_lane import FOUND, FindLane, StopRecovery
-from decision import (FOLLOWING, HALT, LINE_RECOVERY, OBSTACLE_AVOIDANCE, ROAD_RECOVERY, SLOW_DOWN, STOP, Decision,
-                      band_cm, cup_ahead, sees_lane)
+from decision import (FOLLOWING, HALT, LINE_RECOVERY, OBSTACLE_AVOIDANCE, PARKING, ROAD_RECOVERY, SLOW_DOWN, STOP,
+                      Decision, band_cm, cup_ahead, sees_lane)
 from logger import RunLogger
 from perception import Perception
 from recorder import Recorder
@@ -67,10 +67,11 @@ def wait_for_lane(camera, perception, frame):
 
 def wheel_command(state, percept, decision, controller, dt, now):
     """(left, right) for this state, or None when the run ends (HALT)"""
-    if state in FOLLOWING or (state == ROAD_RECOVERY and (sees_lane(percept) or decision.short_gap(now))):
+    passing = state == PARKING and decision.park_phase == 'pass'  # beside the lot: lane following, slowly
+    if state in FOLLOWING or passing or (state == ROAD_RECOVERY and (sees_lane(percept) or decision.short_gap(now))):
         if not sees_lane(percept):  # short gap: lane_x is not trained on frames without a lane
             return controller.hold(percept['curve_probs'], percept['curve_dir'], dt)
-        limit = config.SPEED_SHARP if state == SLOW_DOWN else None
+        limit = config.SPEED_SHARP if state in (SLOW_DOWN, PARKING) else None
         return controller.update(percept['lane_x'], percept['curve_probs'], percept['curve_dir'], dt, limit)
     if state == OBSTACLE_AVOIDANCE:
         return controller.avoid(decision.avoid_action(), decision.pass_side(), now - decision.phase_since)
@@ -78,10 +79,14 @@ def wheel_command(state, percept, decision, controller, dt, now):
         return controller.recover(decision.pass_side())
     if state == STOP:  # brake, back up if too close, wait
         return controller.stop(decision.stop_phase, now - decision.phase_since)
+    if state == PARKING:  # brake beside the lot
+        return controller.stop('brake', now - decision.phase_since)
     return None
 
 
 def halt_reason(previous_state, decision):
+    if decision.halt_reason:
+        return decision.halt_reason
     return {ROAD_RECOVERY: 'lane not found after avoiding',
             OBSTACLE_AVOIDANCE: 'swerve %s did not reach its camera mark' % decision.avoid_phase
             }.get(previous_state, 'lane lost')
@@ -99,18 +104,22 @@ def step_values(t, dt, state, percept, decision, controller, left, right, volts)
                 lane_aligned=int(percept['lane_aligned']), tape_angle=percept['tape_angle'],
                 band_x=ahead[0] if ahead else None, band_row=ahead[1] if ahead else None,
                 band_cm=band_cm(ahead) if ahead else None, bands=len(percept['cup_bands']),
-                phase={OBSTACLE_AVOIDANCE: decision.avoid_action(), STOP: decision.stop_phase}.get(state, ''),
-                tape_row=percept['tape_row'])
+                phase={OBSTACLE_AVOIDANCE: decision.avoid_action(), STOP: decision.stop_phase,
+                       PARKING: decision.park_phase}.get(state, ''),
+                tape_row=percept['tape_row'], lot_visible=percept['lot_visible'],
+                lot_x=percept['lot'][0] if percept['lot'] else None, lot_row=percept['lot'][1] if percept['lot'] else None,
+                lot_pixels=percept['lot'][2] if percept['lot'] else 0)
 
 
 def run(name, seconds, baseline=False, use_curve=True, stop_event=None, stop_only=False, pass_side=None, on_step=None,
-        perception=None, camera=None):
+        perception=None, camera=None, park_armed=None):
     """Drives until the time is up, the lane is lost, a safety check fails or stop_event is set.
 
     stop_only: wait in front of a cup instead of avoiding it; pass_side: 'left'/'right' or None (inside of the oval).
     on_step(frame, values): called after each logged step with the camera frame and the logged values (keep it cheap).
     perception: an already loaded Perception (the cockpit shares its own: one copy of the models in memory).
     camera: an open camera the caller owns; it stays open (Argus cannot reopen a camera in the same process).
+    park_armed: a threading.Event; set (also during the run), the robot stops beside the next parking lot (PARK1).
 
     Returns the stop reason and the log folder. The camera frames go to a dataset session drive_<name>.
     """
@@ -122,7 +131,7 @@ def run(name, seconds, baseline=False, use_curve=True, stop_event=None, stop_onl
     else:
         perception.use_curve_model(use_curve and not baseline)  # a shared Perception: the models of a run of its own
     controller = Controller(baseline=baseline, use_curve=use_curve)
-    decision = Decision(stop_only=stop_only, pass_side=pass_side, line_recovery=not baseline)
+    decision = Decision(stop_only=stop_only, pass_side=pass_side, line_recovery=not baseline, park_armed=park_armed)
     robot = Robot()
     own_camera = camera is None
     if own_camera:
@@ -167,7 +176,7 @@ def run(name, seconds, baseline=False, use_curve=True, stop_event=None, stop_onl
             if state == LINE_RECOVERY:  # many seconds, in small steps with their own safety checks
                 with watchdog.lock:
                     robot.stop()
-                followed = previous_state in FOLLOWING  # the lane is near: undo and sweep make sense
+                followed = previous_state in FOLLOWING + (PARKING,)  # the lane is near: undo and sweep make sense
                 # where the lane should be: the way the curve bends, else where it was last seen
                 turn = percept['curve_dir'] if abs(percept['curve_dir']) >= config.FEEDFORWARD_MIN_DIR else last_lane_x
                 side = (-1 if turn < 0 else 1) if followed else 0
@@ -202,7 +211,8 @@ def run(name, seconds, baseline=False, use_curve=True, stop_event=None, stop_onl
             values = step_values(now - start, dt, state, percept, decision, controller, left, right, battery.check())
             log.step(**values)
             if on_step is not None:
-                on_step(frame, dict(values, direction=decision.direction, pass_side=decision.pass_side()))
+                on_step(frame, dict(values, direction=decision.direction, pass_side=decision.pass_side(),
+                                    park_armed=decision.armed()))
             history.append((dt, left, right))
             if state == HALT:
                 break

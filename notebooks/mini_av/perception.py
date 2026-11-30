@@ -1,5 +1,6 @@
-"""Perception: camera frame -> what the models see (lane visible, lane position, curve class, cup) plus script
-measurements from the color masks (HYBRID): lane aligned, the angle of the lane edge ahead, and where the cup bands are.
+"""Perception: camera frame -> what the models see (lane visible, lane position, curve class, cup, parking lot) plus
+script measurements from the color masks (HYBRID): lane aligned, the angle of the lane edge ahead, where the cup bands
+are and where the lot's yellow tape is.
 
 No decisions and no motor commands here.
 """
@@ -13,6 +14,7 @@ import torch
 import config
 import cup_mask
 import lane_mask
+import park_mask
 from safety import wait_for_new_frame
 from vision import CURVE_CLASSES, build_model, preprocess, split_curve_probs
 
@@ -45,6 +47,7 @@ class Perception(object):
         self.curve_model = load('curve') if use_curve else None
         self.curve_on = self.curve_model is not None
         self.obstacle_model = load('obstacle')  # None until trained: then no cup is ever seen
+        self.park_model = load('park')  # None until trained: then no lot is ever seen
         self.frame_count = 0
         self.curve_model_probs = [1.0, 0.0, 0.0, 0.0, 0.0]  # straight until the curve model says otherwise
         self.cup = [-10.0, 0.0, 0.0]  # obstacle model output (visible logit, row, x): no cup until it says otherwise
@@ -67,8 +70,9 @@ class Perception(object):
 
     @torch.no_grad()
     def observe(self, frame):
-        """Returns a dict with the model outputs (lane_*, curve_*, cup_*, inference_ms) and the color-mask
-        measurements (lane_aligned, tape_angle, tape_row, cup_bands: (x -1..1, lower edge row 0..1, pixels))"""
+        """Returns a dict with the model outputs (lane_*, curve_*, cup_*, lot_*, inference_ms) and the color-mask
+        measurements (lane_aligned, tape_angle, tape_row, cup_bands: (x -1..1, lower edge row 0..1, pixels),
+        lot: (x -1..1, lowest row 0..1, pixels) of the yellow tape or None)"""
         start = time.time()
         image = preprocess(frame).unsqueeze(0).cuda().half()
         lane = self.lane_model(image)[0].float()
@@ -79,6 +83,10 @@ class Perception(object):
         if self.obstacle_model is not None and self.frame_count % config.OBSTACLE_EVERY == 1:  # between curve frames
             self.cup = self.obstacle_model(image)[0].float().tolist()
         self.frame_count += 1
+        lot = park_mask.find_lot(frame)
+        park = [-10.0, 0.0, 0.0]  # no yellow tape: no lot, and the park model is not asked (PARK1)
+        if lot is not None and self.park_model is not None:
+            park = self.park_model(image)[0].float().tolist()
         curve_probs, curve_dir = split_curve_probs(self.curve_model_probs)
         height, width = frame.shape[:2]
         mask = lane_mask.blue_mask(frame)
@@ -91,6 +99,10 @@ class Perception(object):
             'cup_visible': 1.0 / (1.0 + math.exp(-self.cup[0])),
             'cup_row': self.cup[1],
             'cup_x': self.cup[2],
+            'lot_visible': 1.0 / (1.0 + math.exp(-park[0])),
+            'lot_row': park[1],
+            'lot_x': park[2],
+            'lot': lot,
             'lane_aligned': lane_mask.lane_aligned(frame, mask),
             'tape_angle': lane_mask.tape_angle(frame, mask),
             'tape_row': lane_mask.tape_row(frame, mask) / float(height),

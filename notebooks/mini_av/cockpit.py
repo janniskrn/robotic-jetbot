@@ -84,6 +84,8 @@ def idle_values(percept, volts):
             'p_straight': percept['curve_probs'][0], 'p_gentle': percept['curve_probs'][1],
             'p_sharp': percept['curve_probs'][2], 'lane_aligned': int(percept['lane_aligned']),
             'cup_visible': percept['cup_visible'], 'band_cm': band_cm(ahead) if ahead else None,
+            'lot_visible': percept['lot_visible'], 'lot_x': percept['lot'][0] if percept['lot'] else None,
+            'lot_row': percept['lot'][1] if percept['lot'] else None,
             'battery_v': volts, 'inference_ms': percept['inference_ms']}
 
 
@@ -177,6 +179,7 @@ class Cockpit(object):
         self.idle, self.idle_stop = None, None
         self.job_thread, self.job_stop, self.job_title = None, None, None
         self.runs = collections.deque(maxlen=RECENT_RUNS)  # the finished jobs, newest first
+        self.park_armed = threading.Event()  # "Park at next lot": read live by a drive run, cleared when it ends (PARK1)
 
     def start(self):
         self.streamer.start()
@@ -210,12 +213,15 @@ class Cockpit(object):
     def _run_job(self, job, options, title, stop_event):
         reason, folder = '%s crashed: see the cockpit log (journalctl -u jetbot-cockpit)' % job, None
         started = time.time()
+        if job == 'drive':
+            options = dict(options, park_armed=self.park_armed)
         try:
             reason, folder = JOBS[job](stop_event=stop_event, on_step=self.shared.publish, perception=self.perception,
                                        camera=self.camera, **options)
         except Exception:
             traceback.print_exc()
         finally:
+            self.park_armed.clear()  # one park per arming: the next run starts unarmed
             self.perception.use_curve_model(True)  # idle shows the curve model again
             with self.lock:  # idle first: a start right after must find the idle loop to stop it
                 self.runs.appendleft({'started': time.strftime('%H:%M:%S', time.localtime(started)), 'job': title,
@@ -227,6 +233,14 @@ class Cockpit(object):
         if self.job_stop is not None:
             self.job_stop.set()
 
+    def arm_park(self, armed):
+        """The "Park at next lot" button: before a drive run or during it"""
+        if armed:
+            self.park_armed.set()
+        else:
+            self.park_armed.clear()
+        self.shared.set_mode(self.shared.mode)  # a new state for the page at once
+
     def state(self):
         """Everything the web page shows, as one JSON-ready dict"""
         shared = self.shared
@@ -236,7 +250,7 @@ class Cockpit(object):
             runs, title = list(self.runs), self.job_title
         volts = values.get('battery_v')
         return {'seq': seq, 'mode': mode, 'last_reason': reason, 'fps': fps, 'runs': runs,
-                'job': title if mode == 'DRIVING' else None,
+                'job': title if mode == 'DRIVING' else None, 'park_armed': self.park_armed.is_set(),
                 'stream_fps': self.streamer.raw.fps, 'overlay_fps': self.streamer.overlay.fps,
                 'battery_pct': charge_percent(volts) if volts else None, 'values': values}
 

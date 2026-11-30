@@ -1,5 +1,5 @@
 """The cockpit's overlay picture in its own process (SPEED2): reads camera frames on stdin, writes situation.picture
-JPEGs on stdout. Its pure Python runs on another core here and no longer slows the driving loop.
+JPEGs (plus the parking lot's tape, park_mask.draw) on stdout. Its pure Python runs on another core here and no longer slows the driving loop.
 
 Each frame: height and width (two little-endian uint32), then height * width * 3 bytes BGR. Each answer: the JPEG's
 length (uint32), then the JPEG. Ends when stdin closes. Started by streamer.OverlayWorker.
@@ -10,6 +10,7 @@ import sys
 
 import numpy as np
 
+import park_mask
 import situation
 from streamer import encode
 
@@ -26,7 +27,8 @@ def main():
         data = source.read(height * width * 3)
         if len(data) < height * width * 3:
             return
-        jpeg = encode(situation.picture(np.frombuffer(data, np.uint8).reshape(height, width, 3)))
+        frame = np.frombuffer(data, np.uint8).reshape(height, width, 3)
+        jpeg = encode(park_mask.draw(situation.picture(frame), frame))  # the lot's tape in orange (PARK1)
         sink.write(struct.pack('<I', len(jpeg)) + jpeg)
         sink.flush()
 
