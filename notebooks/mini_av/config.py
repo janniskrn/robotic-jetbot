@@ -154,6 +154,6 @@ PARK_INSIDE_ROW = 0.8      # standing in the lot, its tape reaches this row (par
 LEAVE_SPEED = 0.30         # backwards, slowly
 LEAVE_LANE_ROW = 0.67      # backing out, the lane's near line (now ahead) up to this row: the robot is in the lane's
                            # middle (0.66 when squared up before driving in, run park_in1)
-LEAVE_BACK_MAX = 3.0       # seconds backing out may take
+LEAVE_BACK_MAX = 4.0       # seconds backing out may take (2.0 from a straight pose; 3.0 was too short from a pose 22 degrees off, park_cycle4_ccw)
 LEAVE_TURN_MIN = 0.4       # seconds of the turn before the lane counts (at the start it runs across the view)
 LEAVE_TURN_MAX = 3.0       # seconds the turn onto the lane may take
