@@ -164,7 +164,8 @@ PARK_ENTER_MAX = 2.5       # seconds driving in may take
 PARK_LOST = 0.5            # seconds without the lot's tape in view while driving in: stop
 
 # Leaving the lot (PARK6): the run starts parked, backs out into the lane and turns the chosen way
-PARK_INSIDE_ROW = 0.8      # standing in the lot, its tape reaches this row (parked perfectly: the P to 0.85, the corners 0.99)
+PARK_INSIDE_ROW = 0.65     # standing in the lot, its tape reaches this row (parked perfectly: the P to 0.85, the corners
+                           # 0.99; in dim light the corners are missed and the P alone reaches 0.71, PARK22)
 LEAVE_SPEED = 0.30         # backwards, slowly
 LEAVE_KP = 0.3             # backing out: steering per unit of the P's x away from where it was at the start (PARK9);
                            # 0.15 on the mean of all lot tape let the robot yaw 20 degrees (park_cycle11, PARK16)
