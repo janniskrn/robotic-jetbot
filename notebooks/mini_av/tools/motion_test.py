@@ -23,7 +23,7 @@ from jetbot import Camera, Robot
 
 import config
 import lane_mask
-from control import Controller, spin_wheels, turn_speed
+from control import Controller, turn_speed
 from decision import lane_found, reached_horizontal
 from perception import Perception
 from recorder import DATASET_ROOT
@@ -38,7 +38,7 @@ class Stopped(Exception):
 
 def spin(direction):
     """Wheels of a turn in place, -1 left, +1 right"""
-    return lambda elapsed: spin_wheels(direction * turn_speed(elapsed))
+    return lambda elapsed: (direction * turn_speed(elapsed), -direction * turn_speed(elapsed))
 
 
 def still(elapsed):

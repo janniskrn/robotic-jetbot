@@ -13,15 +13,12 @@ def clamp(value, low, high):
 
 
 def turn_speed(elapsed):
-    """Wheel speed of a turn in place: a short kick to break the robot free, then the slow speed (MOVE2)"""
-    return config.TURN_KICK[0] if elapsed < config.TURN_KICK[1] else config.TURN_SPEED
-
-
-def spin_wheels(spin):
-    """(left, right) of a turn in place, spin + turns right. The stronger left motor gets MOTOR_TRIM less, the right
-    one more, both ways round: without it a right turn pivoted on the slow right wheel and rolled forward (ARC11)"""
-    trim = config.MOTOR_TRIM if spin > 0 else -config.MOTOR_TRIM
-    return round(spin + trim, 3), round(-spin + trim, 3)
+    """Wheel speed of a turn in place: a short kick to break the robot free, then the slow speed (MOVE2); a turn that
+    takes long speeds up, so a stalled one breaks free (ARC12)"""
+    if elapsed < config.TURN_KICK[1]:
+        return config.TURN_KICK[0]
+    after, rate, top = config.TURN_RAMP
+    return min(top, config.TURN_SPEED + rate * max(0.0, elapsed - after))
 
 
 def limit_change(target, current, up_rate, down_rate, dt):
@@ -115,7 +112,7 @@ class Controller(object):
         spin = toward * turn_speed(elapsed)
         if phase == 'turn_back':
             spin = -spin
-        return spin_wheels(spin)
+        return spin, -spin
 
     def stop(self, phase, elapsed):
         """Returns (left, right) in front of a cup (decision.STOP_PHASES): brake = a short reverse pulse (at 0 the

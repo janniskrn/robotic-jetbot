@@ -69,6 +69,8 @@ BACKUP_MAX = 2.0           # seconds of backing up at most
 AVOID_BRAKE = 0.3          # seconds standing still before the first turn (turning while rolling overshot)
 TURN_SPEED = 0.28          # slowest wheel speed that turns reliably in place (0.27 stalled)
 TURN_KICK = (0.35, 0.1)    # wheel speed and seconds at the start of a turn, to break the robot free
+TURN_RAMP = (0.8, 0.05, 0.33)  # a turn still going after 0.8 s speeds up 0.05 per second, up to 0.33: right turns
+                               # are slower and stalled twice with tape under the nose (ARC12)
 TURN_EARLY = 13.0          # tape angle (degrees) before horizontal at which a turn stops (it turns on 11-14 degrees)
 TURN_LOST = 25.0           # within this many degrees of horizontal, the edge leaving the image also ends the turn
 TURN_JUMP = 10.0           # degrees the angle may jump back before it counts as another tape piece

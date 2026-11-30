@@ -20,7 +20,7 @@ import cv2
 
 import config
 import lane_mask
-from control import spin_wheels, turn_speed
+from control import turn_speed
 from decision import band_cm, lane_found
 import situation
 from recorder import DATASET_ROOT
@@ -151,7 +151,8 @@ class FindLane(object):
     def turn(self, direction):
         """One turn pulse, direction -1 left, +1 right, and a look"""
         def wheels(elapsed):
-            return spin_wheels(direction * turn_speed(elapsed))
+            spin = direction * turn_speed(elapsed)
+            return spin, -spin
         self.pulse(TURN_PULSE, wheels)
         self.heading -= direction
         return self.look()

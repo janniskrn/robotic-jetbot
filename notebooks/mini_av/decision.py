@@ -160,6 +160,7 @@ class Decision(object):
         self.curve_side = None    # the inside of the curve the cup stands in, None on a straight (PASS3)
         self.cup_in_curve = False  # the cup stands in a curve bending toward the pass side (ARC3)
         self.crossed_at = None    # time the lane's border was crossed in the curve (ARC4)
+        self.last_tape_row = 0.0  # tape_row at the last step of the curve (ARC12)
         self.past_from = None     # the curve has ended: straight on until ARC_PAST after this time (ARC2, ARC4)
         self.turn_lane_at = None  # last time the lane was seen in turn_in
         # the stop (stop_only)
@@ -185,6 +186,7 @@ class Decision(object):
             self.avoid_phase, self.phase_since, self.edge_angle = AVOID_PHASES[0], now, None
             self.turn_cup_x, self.go_straight, self.tape_under = None, False, False
             self.turn_lane_at, self.cup_in_curve, self.crossed_at, self.past_from = None, False, None, None
+            self.last_tape_row = 0.0
             self.curve_side = None  # decided at the end of the brake
         if state == STOP:
             self.stop_phase, self.phase_since, self.backed = STOP_PHASES[0], now, False
@@ -347,8 +349,11 @@ class Decision(object):
         crossed = self.tape_under and percept['tape_row'] < config.TAPE_PAST_ROW
         if crossed and self.crossed_at is None:
             self.crossed_at = now
+        row = percept['tape_row']
+        coming = row + max(0.0, row - self.last_tape_row)  # where the far border will be one step on (ARC12)
+        self.last_tape_row = row
         middle = (not self.cup_in_curve and self.crossed_at is not None  # straights only: in a curve too early (ARC8)
-                  and percept['tape_row'] >= config.TAPE_MIDDLE_ROW)  # far border near (ARC7)
+                  and coming >= config.TAPE_MIDDLE_ROW)  # far border near (ARC7)
         if self.past_from is not None:
             return middle or now - self.past_from >= past
         if not self.go_straight:  # the wheels curved since the last step
