@@ -118,6 +118,18 @@ def bends_our_way(percept, direction):
             and (turn > 0) == (direction == 'cw'))
 
 
+def middle_row(angle, side):
+    """Far border row at which a straight swerve turns in. Passing right (the turn in is a right turn, which rolls the
+    robot on): earlier when it crosses the lane steeply (a long turn in), later when it comes in flat (ARC14).
+    TAPE_MIDDLE_ROW passing left (a left turn does not roll on) or without an angle"""
+    if angle is None or side == 'left':
+        return config.TAPE_MIDDLE_ROW
+    steep, flat = config.MIDDLE_ANGLES
+    share = min(1.0, max(0.0, (abs(angle) - steep) / (flat - steep)))
+    low, high = config.MIDDLE_ROWS
+    return low + share * (high - low)
+
+
 def curve_inside(percept):
     """'left' or 'right': the inside of the curve the curve model sees, or None on a straight (PASS3)"""
     probs, turn = percept['curve_probs'], percept['curve_dir']
@@ -161,6 +173,7 @@ class Decision(object):
         self.cup_in_curve = False  # the cup stands in a curve bending toward the pass side (ARC3)
         self.crossed_at = None    # time the lane's border was crossed in the curve (ARC4)
         self.last_tape_row = 0.0  # tape_row at the last step of the curve (ARC12)
+        self.far_angle = None     # last tape angle seen after the crossing: the far border (ARC14)
         self.past_from = None     # the curve has ended: straight on until ARC_PAST after this time (ARC2, ARC4)
         self.turn_lane_at = None  # last time the lane was seen in turn_in
         self.turn_unfound = False  # the turn in had a step without the lane found (ARC13)
@@ -187,7 +200,7 @@ class Decision(object):
             self.avoid_phase, self.phase_since, self.edge_angle = AVOID_PHASES[0], now, None
             self.turn_cup_x, self.go_straight, self.tape_under = None, False, False
             self.turn_lane_at, self.cup_in_curve, self.crossed_at, self.past_from = None, False, None, None
-            self.last_tape_row, self.turn_unfound = 0.0, False
+            self.last_tape_row, self.turn_unfound, self.far_angle = 0.0, False, None
             self.curve_side = None  # decided at the end of the brake
         if state == STOP:
             self.stop_phase, self.phase_since, self.backed = STOP_PHASES[0], now, False
@@ -353,8 +366,10 @@ class Decision(object):
         row = percept['tape_row']
         coming = row + max(0.0, row - self.last_tape_row)  # where the far border will be one step on (ARC12)
         self.last_tape_row = row
+        if self.crossed_at is not None and percept['tape_angle'] is not None:
+            self.far_angle = percept['tape_angle']
         middle = (not self.cup_in_curve and self.crossed_at is not None  # straights only: in a curve too early (ARC8)
-                  and coming >= config.TAPE_MIDDLE_ROW)  # far border near (ARC7)
+                  and coming >= middle_row(self.far_angle, self.pass_side()))  # far border near (ARC7, ARC14)
         if self.past_from is not None:
             return middle or now - self.past_from >= past
         if not self.go_straight:  # the wheels curved since the last step
