@@ -224,6 +224,7 @@ class Cockpit(object):
             traceback.print_exc()
         finally:
             self.park_armed.clear()  # one park per arming: the next run starts unarmed
+            self.perception.lot_every_frame = False  # idle and other jobs: the lot every LOT_EVERY-th frame
             self.perception.use_curve_model(True)  # idle shows the curve model again
             with self.lock:  # idle first: a start right after must find the idle loop to stop it
                 self.runs.appendleft({'started': time.strftime('%H:%M:%S', time.localtime(started)), 'job': title,

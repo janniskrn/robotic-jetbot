@@ -25,12 +25,14 @@ MID_WIDTH = 60     # pixels the two side lines are apart there at least (one lin
 
 
 def yellow_mask(bgr):
-    """Returns a True/False mask of yellow tape pixels below the ROI"""
-    hue, sat, value = cv2.split(cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV))
+    """Returns a True/False mask of yellow tape pixels below the ROI (only that part is looked at: it runs in the
+    driving loop, PARK24)"""
+    top = int(ROI_TOP * bgr.shape[0])
+    hue, sat, value = cv2.split(cv2.cvtColor(bgr[top:], cv2.COLOR_BGR2HSV))
     around = cv2.blur(sat, (LOCAL, LOCAL))
-    mask = ((hue >= HUE[0]) & (hue <= HUE[1]) & (value >= VALUE_MIN) & (sat >= SAT_MIN)
-            & (sat.astype(np.int16) - around >= SAT_ABOVE))
-    mask[:int(ROI_TOP * mask.shape[0])] = False
+    mask = np.zeros(bgr.shape[:2], dtype=bool)
+    mask[top:] = ((hue >= HUE[0]) & (hue <= HUE[1]) & (value >= VALUE_MIN) & (sat >= SAT_MIN)
+                  & (sat.astype(np.int16) - around >= SAT_ABOVE))
     return mask
 
 

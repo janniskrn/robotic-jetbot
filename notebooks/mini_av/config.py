@@ -10,6 +10,9 @@ LOG_ROOT = '/workspace/usb/logs'                # USB stick (inside the Jupyter 
 LANE_VISIBLE_THRESHOLD = 0.5  # lane model probability above which the lane counts as visible
 CURVE_EVERY = 2               # run the curve model every Nth frame (the curvature changes slowly)
 OBSTACLE_EVERY = 2            # run the obstacle model every Nth frame, between the curve frames (saves 12 ms per step)
+LOT_EVERY = 2                 # look for the parking lot every Nth frame unless parking is armed or under way: the lot
+                              # mask and the park model on every frame slowed the loop from 0.056 to 0.060 s (90 %:
+                              # 0.058 to 0.069) and the robot wobbled (user, PARK24)
 CURVE_SMOOTHING = 0.3         # weight of a new curve prediction in the running average (single frames flickered)
 
 # Steering (D4, D4c): PD on the lane center, lane_x -1 (left edge) .. 1 (right edge), plus a curve feedforward (D4f)
@@ -128,9 +131,12 @@ PARK_PASS = {'left': 1.5, 'right': 0.7}  # seconds of lane following at SPEED_SH
                            # centered (park_cycle14); anticlockwise 1.45 too far (+0.84), 0.55 early (-0.18), 0.45 early
                            # (-0.30): 0.7
 PARK_TURN_MAX = 2.5        # seconds the turn toward the lot may take (it ends when the lane edge ahead looks horizontal)
-PARK_TURN_EARLY = 20.0     # the turn to the lot ends this many degrees before the lane edge ahead is horizontal: it
-                           # rolls on 14 (left) to 19 (right) degrees (park_cycle7_ccw, PARK14)
-PARK_ALIGN_DEG = 2.0       # the lane edge ahead within this many degrees of horizontal: square to the lot (PARK4)
+PARK_TURN_LEAD = 0.15      # seconds the turn rolls on after the stop (camera lag and coasting: 0.11-0.18 s at 85-120
+                           # degrees per second, 28 turns today): it ends when angle + turn rate * this reaches the
+                           # horizontal, one move without nudges (user: "clean and in one move"; PARK25). A fixed 20
+                           # degrees early (PARK14) ended between -15 and +8
+PARK_ALIGN_DEG = 5.0       # the lane edge ahead further off than this: square up with nudges (PARK4); below it the
+                           # heading hold while driving in (PARK_KA) takes out the rest in one move (PARK25)
 PARK_FINE_DEG = 5.0        # further off than this a nudge uses both wheels (about 5 degrees), closer one wheel (about 1)
 PARK_NUDGE = (0.36, 0.05)  # wheel speed and seconds of one small turn while squaring up, on one wheel (the other
                            # stands): both wheels turned 2-10 degrees per nudge (park_cycle5_ccw), one wheel about half
@@ -155,8 +161,9 @@ PARK_SHIFT_MAX = 2.0       # seconds one shift may take
 TURN_BACK_SPEED = 0.35     # wheel speed of the turns onto the lane (leaving, lining up again): at 0.28-0.33 the turn
                            # stalled after about 20 degrees (run park_cycle1, PARK7)
 PARK_SPEED = 0.30          # driving into the lot, slowly (the robot does not move below about 0.27)
-PARK_KP = 0.15             # steering per unit of the lot's middle x (from PARK_MID_X) while driving in: the robot
-                           # follows the lot's center line like a lane (PARK12); without a middle in view straight on
+PARK_KA = 0.004            # driving in: steering per degree of the lane line's angle while it is in view, then
+                           # straight on: steering on the lot's middle turned the robot about 4 degrees left (user:
+                           # parked twisted to the left, park_cycle24; PARK24)
 PARK_MID_X = 0.05          # the lot's middle x (park_mask.MID_ROW) with the robot squared up in front of the lot and
                            # centered (park_cycle2, which parked like the user's perfect pose; PARK12)
 PARK_STOP_TOP = 0.51       # the lot tape's highest row (the top of the P) at which the robot stops: parked perfectly
@@ -174,9 +181,9 @@ LEAVE_LINE_ROW = 0.95      # the lane line counts once its lowest tape is above 
                            # jumped between +38 and -53 degrees)
 LEAVE_LINE_ANGLE = 45.0    # angles this steep or steeper are not the lane line
 LEAVE_TURN_LIMIT = 0.06    # largest steering while backing out
-LEAVE_LANE_ROW = 0.77      # backing out, the lane's near line (now ahead) up to this row: stop; the robot rolls on to
-                           # about 0.07 less and stands in the lane's middle (0.70 ended at 0.62-0.63, user: too far
-                           # backwards, PARK11, PARK21)
+LEAVE_LANE_ROW = 0.85      # backing out, the lane's near line (now ahead) up to this row: stop; the robot rolls on to
+                           # about 0.12 less (0.70 ended at 0.62-0.63, 0.77 at 0.64-0.66; user both times: too far
+                           # backwards; PARK11, PARK21, PARK24)
 LEAVE_BACK_MAX = 4.0       # seconds backing out may take (2.0 from a straight pose; 3.0 was too short from a pose 22 degrees off, park_cycle4_ccw)
 TURN_BACK_MIN = 0.6        # seconds of the line-up's turn back before the lane counts: 90 degrees at TURN_BACK_SPEED
                            # take about 0.75 s; 0.4 let it end at about 50 degrees (park_cycle15_ccw, PARK18)
@@ -184,7 +191,8 @@ LEAVE_TURN_MIN = 0.3       # leaving: seconds of the fast turn before the lane m
 LEAVE_X_DEG = 40.0         # leaving, squaring up to the lane: lane_x as degrees for the nudges (0.05 is 2 degrees);
                            # the fast turn stops at the first lane seen, the robot rolls on about 20 degrees, and
                            # stopping at the lane found went past it and lost it (park_cycle17, 19; PARK21)
-LEAVE_ALIGN_X = 0.08       # |lane_x| within which the robot points along the lane (lane_x jitters by about 0.03)
+LEAVE_ALIGN_X = 0.3        # |lane_x| (lane aligned) from which lane following takes over and steers on smoothly
+                           # instead of nudges (PARK25)
 LEAVE_SQUARE_MAX = 3.0     # seconds squaring along the lane may take; then lane following steers on (PARK23)
 LEAVE_LANE_HINT = 0.15     # lane model value that ends the fast turn: it rolls on about 0.15 s past the stop; at 0.54
                            # it ended past the lane (park_cycle20, PARK22)

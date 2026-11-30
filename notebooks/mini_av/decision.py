@@ -139,6 +139,15 @@ def middle_row(angle):
     return low + share * (high - low)
 
 
+def line_angle(percept):
+    """The angle of the lane line ahead once it is fully in view (its lowest tape above LEAVE_LINE_ROW, flatter than
+    LEAVE_LINE_ANGLE: at the image's bottom edge it jumps), else None (PARK23, PARK24)"""
+    angle, row = percept['tape_angle'], percept['tape_row']
+    if angle is None or not 0 < row <= config.LEAVE_LINE_ROW or abs(angle) >= config.LEAVE_LINE_ANGLE:
+        return None
+    return angle
+
+
 def lot_seen(percept):
     """True if the yellow tape is there (mask) and the park model says it is the parking lot (PARK1)"""
     return percept['lot'] is not None and percept['lot_visible'] >= config.PARK_VISIBLE_THRESHOLD
@@ -191,6 +200,9 @@ class Decision(object):
         self.leave_phase = LEAVE_PHASES[0]
         self.line_under = False   # backing out: the lane's near line has come into view at the bottom
         self.back_error = 0.0     # backing out: the lane line's angle, 0 until it is in view (+: turn right, PARK23)
+        self.heading = 0.0        # driving in: the lane line's angle, 0 once it is out of view (+: turn right, PARK24)
+        self.turn_angle = None    # the turn to the lot: (last lane edge angle, time) for the turn rate (PARK25)
+        self.turn_coming = False  # the turn to the lot: the edge was seen on the side the turn comes from
         self.line_recovery = line_recovery
         self.stop_only = stop_only
         self.fixed_side = pass_side
@@ -250,7 +262,8 @@ class Decision(object):
         if state == ROAD_RECOVERY:
             self.recover_seen_at = None
         if state == PARKING:
-            self.park_phase, self.phase_since, self.edge_angle = PARK_PHASES[0], now, None
+            self.park_phase, self.phase_since, self.edge_angle, self.turn_angle = PARK_PHASES[0], now, None, None
+            self.turn_coming = False
             self.park_tries = 0
 
     def short_gap(self, now):
@@ -383,7 +396,7 @@ class Decision(object):
         elif phase == 'turn':
             toward = -1 if self.park_side == 'left' else 1
             angle = percept['tape_angle']
-            if reached_horizontal(angle, toward, config.PARK_TURN_EARLY) or edge_left_view(self.edge_angle, angle, toward):
+            if self.turn_done(angle, toward, now) or edge_left_view(self.edge_angle, angle, toward):
                 self.start_square_up(now)
                 self.next_park_phase(now)
             elif elapsed >= config.PARK_TURN_MAX:
@@ -399,8 +412,10 @@ class Decision(object):
                 self.park_halt('parking: the turn back did not find the lane', now)
         elif phase == 'shift':
             if elapsed >= abs(self.shift):
-                self.park_phase, self.phase_since, self.edge_angle = 'turn', now, None
-        else:  # enter
+                self.park_phase, self.phase_since, self.edge_angle, self.turn_angle = 'turn', now, None, None
+                self.turn_coming = False
+        else:  # enter: hold the heading on the lane line while it is in view, then straight on (PARK24)
+            self.heading = line_angle(percept) or 0.0
             lot = percept['lot']
             if lot_seen(percept):  # the park model too: a stray yellow spot must not end the park
                 self.lot_seen_at = now
@@ -410,6 +425,21 @@ class Decision(object):
                 self.park_halt('parking: lost the lot while driving in', now)
             elif elapsed >= config.PARK_ENTER_MAX:
                 self.park_halt('parking: the P did not come near', now)
+
+    def turn_done(self, angle, toward, now):
+        """The turn to the lot ends when the lane edge ahead will be horizontal after it rolls on PARK_TURN_LEAD: angle
+        + turn rate * lead has reached it (turning left the angle rises to 0, turning right it falls). The rate comes
+        from the last two angles; steep angles are another piece of tape, and so is a line seen first past the
+        horizontal (after a line-up shift the far lane line, PARK25)"""
+        if angle is None or abs(angle) >= config.LEAVE_LINE_ANGLE:
+            self.turn_angle = None
+            return False
+        self.turn_coming = self.turn_coming or toward * angle > 0  # first seen on the side the turn comes from
+        rate = 0.0
+        if self.turn_angle is not None and abs(angle - self.turn_angle[0]) < config.TURN_JUMP * 3:
+            rate = (angle - self.turn_angle[0]) / max(now - self.turn_angle[1], 1e-3)
+        self.turn_angle = (angle, now)
+        return self.turn_coming and toward * (angle + rate * config.PARK_TURN_LEAD) <= 0
 
     def start_square_up(self, now):
         self.nudge, self.nudge_since, self.nudge_time, self.nudge_angle = 0, now, config.PARK_NUDGE[1], None
@@ -465,9 +495,7 @@ class Decision(object):
         square: nudges on lane_x until the robot points along the lane, then ROAD_FOLLOWING (PARK21, PARK22)"""
         elapsed, row = now - self.phase_since, percept['tape_row']
         if self.leave_phase == 'back':
-            angle = percept['tape_angle']
-            in_view = 0 < row <= config.LEAVE_LINE_ROW and angle is not None and abs(angle) < config.LEAVE_LINE_ANGLE
-            self.back_error = angle if in_view else 0.0  # straight back until the lane line is in view (PARK23)
+            self.back_error = line_angle(percept) or 0.0  # straight back until the lane line is in view (PARK23)
             self.line_under = self.line_under or row >= config.TAPE_PAST_ROW
             if self.line_under and 0 < row <= config.LEAVE_LANE_ROW:
                 self.leave_phase, self.phase_since = 'align', now

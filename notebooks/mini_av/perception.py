@@ -48,6 +48,8 @@ class Perception(object):
         self.curve_on = self.curve_model is not None
         self.obstacle_model = load('obstacle')  # None until trained: then no cup is ever seen
         self.park_model = load('park')  # None until trained: then no lot is ever seen
+        self.lot_every_frame = False  # set by drive.py while parking is armed or under way; else every LOT_EVERY-th
+        self.lot, self.park = None, [-10.0, 0.0, 0.0]  # the last lot measurement and park model output
         self.frame_count = 0
         self.curve_model_probs = [1.0, 0.0, 0.0, 0.0, 0.0]  # straight until the curve model says otherwise
         self.cup = [-10.0, 0.0, 0.0]  # obstacle model output (visible logit, row, x): no cup until it says otherwise
@@ -83,10 +85,12 @@ class Perception(object):
         if self.obstacle_model is not None and self.frame_count % config.OBSTACLE_EVERY == 1:  # between curve frames
             self.cup = self.obstacle_model(image)[0].float().tolist()
         self.frame_count += 1
-        lot = park_mask.find_lot(frame)
-        park = [-10.0, 0.0, 0.0]  # no yellow tape: no lot, and the park model is not asked (PARK1)
-        if lot is not None and self.park_model is not None:
-            park = self.park_model(image)[0].float().tolist()
+        if self.lot_every_frame or self.frame_count % config.LOT_EVERY == 0:  # in between: the last one (PARK24)
+            self.lot = park_mask.find_lot(frame)
+            self.park = [-10.0, 0.0, 0.0]  # no yellow tape: no lot, and the park model is not asked (PARK1)
+            if self.lot is not None and self.park_model is not None:
+                self.park = self.park_model(image)[0].float().tolist()
+        lot, park = self.lot, self.park
         curve_probs, curve_dir = split_curve_probs(self.curve_model_probs)
         height, width = frame.shape[:2]
         mask = lane_mask.blue_mask(frame)

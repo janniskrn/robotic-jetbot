@@ -87,9 +87,8 @@ def wheel_command(state, percept, decision, controller, dt, now):
         return controller.leave(decision.leave_phase, decision.direction, now - decision.phase_since,
                                 decision.back_error, decision.nudge)
     if state == PARKING:  # brake beside the lot, turn to it, drive in
-        lot = percept['lot']
         return controller.park(decision.park_phase, decision.park_side, now - decision.phase_since,
-                               lot[4] if lot else None, decision.nudge, decision.shift)
+                               decision.heading, decision.nudge, decision.shift)
     return None
 
 
@@ -189,6 +188,9 @@ def run(name, seconds, baseline=False, use_curve=True, stop_event=None, stop_onl
                 except queue.Full:
                     pass
             previous_state, state = decision.state, decision.update(percept, now)
+            # every frame only while parking: the lot in view while armed, or parking and leaving under way (PARK24)
+            perception.lot_every_frame = (state in (PARKING, LEAVE_PARKING)
+                                          or (decision.armed() and percept['lot'] is not None))
 
             if state == LINE_RECOVERY:  # many seconds, in small steps with their own safety checks
                 with watchdog.lock:
