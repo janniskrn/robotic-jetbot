@@ -10,7 +10,7 @@ const COLOR = { green: '#2ecc71', yellow: '#f1c40f', orange: '#e67e22', red: '#e
 const STATE_COLOR = {
   IDLE: COLOR.gray, ROAD_FOLLOWING: COLOR.green, SLOW_DOWN: COLOR.yellow, STOP: COLOR.yellow,
   OBSTACLE_AVOIDANCE: COLOR.orange, ROAD_RECOVERY: COLOR.orange, LINE_RECOVERY: COLOR.orange, HALT: COLOR.red,
-  PARKING: COLOR.yellow,
+  PARKING: COLOR.yellow, LEAVE_PARKING: COLOR.yellow,
   MOTION_TEST: COLOR.yellow, CUP_LEARN: COLOR.yellow,
 };
 // what to set up before a job: by job, and by test for the motion tests
@@ -30,6 +30,7 @@ const NODES = {
   STOP: ['STOP', 70, 70], SLOW_DOWN: ['SLOW', 250, 70], PARKING: ['PARKING', 500, 70],
   IDLE: ['IDLE', 70, 200], ROAD_FOLLOWING: ['FOLLOW', 250, 200], OBSTACLE_AVOIDANCE: ['AVOID', 430, 200],
   HALT: ['HALT', 630, 200], LINE_RECOVERY: ['LINE REC', 250, 330], ROAD_RECOVERY: ['ROAD REC', 430, 330],
+  LEAVE_PARKING: ['LEAVE', 70, 330],
 };
 // [from, to, control point of a curved edge (optional)]
 const EDGES = [
@@ -43,6 +44,7 @@ const EDGES = [
   ['OBSTACLE_AVOIDANCE', 'HALT'], ['LINE_RECOVERY', 'HALT'],  // FOLLOW -> HALT only in baseline runs
   ['ROAD_FOLLOWING', 'PARKING'], ['SLOW_DOWN', 'PARKING'], ['PARKING', 'ROAD_FOLLOWING'], ['PARKING', 'HALT'],
   ['PARKING', 'LINE_RECOVERY', { x: 560, y: 330 }],
+  ['IDLE', 'LEAVE_PARKING'], ['LEAVE_PARKING', 'ROAD_RECOVERY', { x: 250, y: 410 }], ['LEAVE_PARKING', 'LINE_RECOVERY'],
   ['HALT', 'IDLE', { x: 350, y: 560 }],
 ];
 
@@ -147,6 +149,8 @@ function render(s) {
   updateStateMachine(name);
   put('phase', v.phase || (driving ? '' : 'motors off'));
   $('start').disabled = driving;
+  $('leave-cw').disabled = driving;
+  $('leave-ccw').disabled = driving;
 
   put('battery', typeof v.battery_v === 'number'
     ? `${v.battery_v.toFixed(2)} V  ${s.battery_pct == null ? '-' : Math.round(s.battery_pct)} %` : '-');
@@ -287,6 +291,9 @@ $('job').onchange = showOptions;
 $('test').onchange = showOptions;
 $('stop').onclick = stop;
 $('park').onclick = () => send('/park', { armed: !parkArmed });
+const leaveBody = (start) => Object.assign(startBody(), { job: 'drive', start });  // the drive options, from the lot
+$('leave-cw').onclick = () => { $('job').value = 'drive'; showOptions(); send('/start', leaveBody('lot_cw')); };
+$('leave-ccw').onclick = () => { $('job').value = 'drive'; showOptions(); send('/start', leaveBody('lot_ccw')); };
 document.addEventListener('keydown', (e) => {  // Esc always stops; Space stops unless typing in a field
   const typing = ['INPUT', 'SELECT'].includes(document.activeElement.tagName);
   if (e.key === 'Escape' || (e.key === ' ' && !typing)) {

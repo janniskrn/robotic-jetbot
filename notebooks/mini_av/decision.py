@@ -5,7 +5,8 @@ States, highest priority first (table and diagram: STATE_MACHINE.md, keep it in 
     OBSTACLE_AVOIDANCE  a cup close ahead: swerve around it on the inside of the oval (AVOID_PHASES)
     LINE_RECOVERY       the lane is lost: find_lane.py looks for it, drive.py runs it
     ROAD_RECOVERY       after the swerve: steer onto the lane until it is centered and aligned
-    PARKING             armed and the lot near: lane following on until beside it, then stop (PARK_PHASES)
+    LEAVE_PARKING       a run started in the lot: back out into the lane, turn onto it (LEAVE_PHASES)
+    PARKING             armed and the lot near: on until beside it, turn to it, drive in, stop (PARK_PHASES)
     STOP                stop_only mode: wait in front of the cup until it is gone
     SLOW_DOWN           sharp curve, a cup ahead, or the lot ahead while armed: lane following with the speed capped
     ROAD_FOLLOWING      normal lane following
@@ -23,6 +24,7 @@ ROAD_RECOVERY = 'ROAD_RECOVERY'
 LINE_RECOVERY = 'LINE_RECOVERY'
 STOP = 'STOP'
 PARKING = 'PARKING'
+LEAVE_PARKING = 'LEAVE_PARKING'
 HALT = 'HALT'
 FOLLOWING = (ROAD_FOLLOWING, SLOW_DOWN)  # the states that follow the lane with the normal controller
 AVOID_PHASES = ('brake', 'turn_out', 'arc', 'turn_in')  # the swerve (AVOID3), in this order
@@ -30,6 +32,7 @@ TURN_BACK = 'turn_back'  # extra phase: turn_in went past the lane, turn the oth
 STOP_PHASES = ('brake', 'back', 'wait')  # standing in front of a cup: back up once if it is too close
 PARK_PHASES = ('pass', 'brake', 'turn', 'align', 'enter')  # on until beside the lot, stand, turn to it, square up,
                                                           # drive in (PARK1, PARK3, PARK4)
+LEAVE_PHASES = ('back', 'turn')  # out of the lot backwards, then onto the lane the chosen way (PARK6)
 PHASE_LIMITS = {'brake': config.AVOID_BRAKE, 'turn_out': config.TURN_OUT_MAX, 'arc': config.ARC_MAX,
                 'turn_in': config.TURN_IN_MAX, TURN_BACK: config.TURN_BACK_MAX}  # seconds before the lane counts as lost
 
@@ -143,6 +146,13 @@ def lot_near(percept):
     return lot_seen(percept) and percept['lot'][1] >= config.PARK_NEAR_ROW
 
 
+def in_lot(percept):
+    """True if the robot stands in the parking lot: the park model sees it, its tape reaches the image's bottom,
+    and no lane is in view"""
+    return (lot_seen(percept) and percept['lot'][1] >= config.PARK_INSIDE_ROW
+            and percept['lane_visible'] < config.LANE_VISIBLE_THRESHOLD)
+
+
 def curve_inside(percept):
     """'left' or 'right': the inside of the curve the curve model sees, or None on a straight (PASS3)"""
     probs, turn = percept['curve_probs'], percept['curve_dir']
@@ -171,6 +181,8 @@ class Decision(object):
         self.lot_seen_at = None   # last time the lot's tape was in view while driving in
         self.nudge = 0            # squaring up: -1 small turn left, +1 right, 0 standing still to look (PARK4)
         self.nudge_since = 0.0
+        self.leave_phase = LEAVE_PHASES[0]
+        self.line_under = False   # backing out: the lane's near line has come into view at the bottom
         self.line_recovery = line_recovery
         self.stop_only = stop_only
         self.fixed_side = pass_side
@@ -254,6 +266,8 @@ class Decision(object):
             self.update_recovery(percept, now)
         elif self.state == PARKING:
             self.update_parking(percept, now)
+        elif self.state == LEAVE_PARKING:
+            self.update_leaving(percept, now)
         elif self.state not in (HALT, LINE_RECOVERY):  # those two: drive.py runs the search and reports back
             self.update_driving(percept, now)
         return self.state
@@ -389,6 +403,30 @@ class Decision(object):
                 self.next_park_phase(now)
             else:
                 self.nudge, self.nudge_since = (1 if angle > 0 else -1), now
+
+    def leave_lot(self, direction, now):
+        """Called by drive.py at the start of a run in the lot: direction 'cw' or 'ccw' is the way round the lap"""
+        self.direction = direction
+        self.leave_phase, self.line_under = LEAVE_PHASES[0], False
+        self.enter(LEAVE_PARKING, now)
+        self.phase_since = now
+
+    def update_leaving(self, percept, now):
+        """back: straight backwards until the lane's near line, which comes into view at the bottom, is up at
+        LEAVE_LANE_ROW (the robot stands in the lane's middle); turn: in place toward the driving direction (clockwise:
+        right, the lot is on the left of the lap) until the lane is found along it, then ROAD_RECOVERY centers it"""
+        elapsed, row = now - self.phase_since, percept['tape_row']
+        if self.leave_phase == 'back':
+            self.line_under = self.line_under or row >= config.TAPE_PAST_ROW
+            if self.line_under and 0 < row <= config.LEAVE_LANE_ROW:
+                self.leave_phase, self.phase_since = 'turn', now
+            elif elapsed >= config.LEAVE_BACK_MAX:
+                self.park_halt('leaving: the lane line did not come into view', now)
+        elif elapsed >= config.LEAVE_TURN_MIN and lane_found(percept, config.TURN_IN_CENTERED):
+            self.centered_frames = 0
+            self.enter(ROAD_RECOVERY, now)
+        elif elapsed >= config.LEAVE_TURN_MAX:
+            self.lane_gone(now)
 
     def next_park_phase(self, now):
         self.park_phase, self.phase_since = PARK_PHASES[PARK_PHASES.index(self.park_phase) + 1], now

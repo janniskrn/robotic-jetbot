@@ -32,6 +32,7 @@ RECENT_RUNS = 10          # jobs listed in the page's history
 NAME = re.compile(r'[A-Za-z0-9_-]{1,40}')  # run names and cup labels become folder names
 DRIVE_MODES = {'adaptive': {}, 'baseline': {'baseline': True}, 'nocurve': {'use_curve': False}}  # drive.py's flags
 PASS_SIDES = {'auto': None, 'left': 'left', 'right': 'right'}  # auto: the inside of the oval
+STARTS = {'lane': None, 'lot_cw': 'cw', 'lot_ccw': 'ccw'}  # on the lane, or parked: leave the lot that way round
 JOBS = {'drive': drive.run, 'motion_test': motion_test.run, 'cup_learn': cup_learn.run}
 
 
@@ -149,11 +150,12 @@ def parse_start(body):
     if job == 'drive':
         mode, side = choice(body, 'mode', DRIVE_MODES), choice(body, 'pass_side', PASS_SIDES, 'auto')
         stop_only, seconds = choice(body, 'stop_only', (False, True), False), number(body, 'seconds', 1, MAX_SECONDS)
+        start = choice(body, 'start', STARTS, 'lane')
         options = dict(DRIVE_MODES[mode], name=name(body, 'name', mode), seconds=seconds, stop_only=stop_only,
-                       pass_side=PASS_SIDES[side])
-        return job, options, 'drive %s%s, %.0f s, cups: %s, pass %s' % (
+                       pass_side=PASS_SIDES[side], leave=STARTS[start])
+        return job, options, 'drive %s%s, %.0f s, cups: %s, pass %s%s' % (
             mode, '' if options['name'] == mode else ' "%s"' % options['name'], seconds,
-            'stop' if stop_only else 'avoid', side)
+            'stop' if stop_only else 'avoid', side, '' if start == 'lane' else ', from the lot ' + start[4:])
     if job == 'motion_test':
         test, repeats = choice(body, 'test', motion_test.TESTS), number(body, 'repeats', 1, MAX_REPEATS, 1, True)
         return job, dict(test=test, repeats=repeats), 'motion test %s x%d' % (test, repeats)

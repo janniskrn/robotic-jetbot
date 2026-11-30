@@ -134,10 +134,18 @@ class Controller(object):
             spin = nudge * config.PARK_NUDGE[0]
             return spin, -spin
         if phase == 'enter':
-            self.steering = config.PARK_KP * (lot_x or 0.0)
+            self.steering = 0.0 if lot_x is None else config.PARK_KP * (lot_x - config.PARK_CENTER_X)
             self.speed = config.PARK_SPEED
             return self.wheels()
         return self.stop('brake', elapsed)
+
+    def leave(self, phase, direction, elapsed):
+        """Returns (left, right) leaving the lot (decision.LEAVE_PHASES): back = straight backwards; turn = in place
+        toward the driving direction (clockwise: right)"""
+        if phase == 'back':
+            return -config.LEAVE_SPEED, -config.LEAVE_SPEED
+        spin = (1.0 if direction == 'cw' else -1.0) * turn_speed(elapsed)
+        return spin, -spin
 
     def recover(self, side):
         """Returns (left, right) while the lane is not seen in ROAD_RECOVERY: slowly forward, gently away from the

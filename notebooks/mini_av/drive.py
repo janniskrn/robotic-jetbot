@@ -21,8 +21,8 @@ from jetbot import Camera, Robot
 import config
 from control import Controller
 from find_lane import FOUND, FindLane, StopRecovery
-from decision import (FOLLOWING, HALT, LINE_RECOVERY, OBSTACLE_AVOIDANCE, PARKING, ROAD_RECOVERY, SLOW_DOWN, STOP,
-                      Decision, band_cm, cup_ahead, sees_lane)
+from decision import (FOLLOWING, HALT, LEAVE_PARKING, LINE_RECOVERY, OBSTACLE_AVOIDANCE, PARKING, ROAD_RECOVERY,
+                      SLOW_DOWN, STOP, Decision, band_cm, cup_ahead, in_lot, sees_lane)
 from logger import RunLogger
 from perception import Perception
 from recorder import Recorder
@@ -36,6 +36,10 @@ STARTUP_TIMEOUT = 3.0  # seconds to wait (motors off) for the lane at the start:
 
 class NoLaneAtStart(Exception):
     """The lane was not visible when the run started: put the robot on the lane"""
+
+
+class NotInLot(Exception):
+    """A run that leaves the lot started outside it"""
 
 
 def start_frame_saver(recorder):
@@ -79,6 +83,8 @@ def wheel_command(state, percept, decision, controller, dt, now):
         return controller.recover(decision.pass_side())
     if state == STOP:  # brake, back up if too close, wait
         return controller.stop(decision.stop_phase, now - decision.phase_since)
+    if state == LEAVE_PARKING:
+        return controller.leave(decision.leave_phase, decision.direction, now - decision.phase_since)
     if state == PARKING:  # brake beside the lot, turn to it, drive in
         lot = percept['lot']
         return controller.park(decision.park_phase, decision.park_side, now - decision.phase_since,
@@ -107,21 +113,22 @@ def step_values(t, dt, state, percept, decision, controller, left, right, volts)
                 band_x=ahead[0] if ahead else None, band_row=ahead[1] if ahead else None,
                 band_cm=band_cm(ahead) if ahead else None, bands=len(percept['cup_bands']),
                 phase={OBSTACLE_AVOIDANCE: decision.avoid_action(), STOP: decision.stop_phase,
-                       PARKING: decision.park_phase}.get(state, ''),
+                       PARKING: decision.park_phase, LEAVE_PARKING: decision.leave_phase}.get(state, ''),
                 tape_row=percept['tape_row'], lot_visible=percept['lot_visible'],
                 lot_x=percept['lot'][0] if percept['lot'] else None, lot_row=percept['lot'][1] if percept['lot'] else None,
                 lot_pixels=percept['lot'][2] if percept['lot'] else 0)
 
 
 def run(name, seconds, baseline=False, use_curve=True, stop_event=None, stop_only=False, pass_side=None, on_step=None,
-        perception=None, camera=None, park_armed=None):
+        perception=None, camera=None, park_armed=None, leave=None):
     """Drives until the time is up, the lane is lost, a safety check fails or stop_event is set.
 
     stop_only: wait in front of a cup instead of avoiding it; pass_side: 'left'/'right' or None (inside of the oval).
     on_step(frame, values): called after each logged step with the camera frame and the logged values (keep it cheap).
     perception: an already loaded Perception (the cockpit shares its own: one copy of the models in memory).
     camera: an open camera the caller owns; it stays open (Argus cannot reopen a camera in the same process).
-    park_armed: a threading.Event; set (also during the run), the robot stops beside the next parking lot (PARK1).
+    park_armed: a threading.Event; set (also during the run), the robot parks at the next parking lot (PARK2).
+    leave: 'cw' or 'ccw' to start parked in the lot: back out and drive the lap that way round (PARK6).
 
     Returns the stop reason and the log folder. The camera frames go to a dataset session drive_<name>.
     """
@@ -149,7 +156,13 @@ def run(name, seconds, baseline=False, use_curve=True, stop_event=None, stop_onl
     finder = FindLane(perception, robot, camera, watchdog, battery)
     reason = 'time up'
     try:
-        frame = wait_for_lane(camera, perception, perception.warm_up(camera))
+        frame = perception.warm_up(camera)
+        if leave:
+            if not in_lot(perception.observe(frame)):
+                raise NotInLot()
+            decision.leave_lot(leave, time.time())
+        else:
+            frame = wait_for_lane(camera, perception, frame)
         watchdog.start()
         last_lane_x = 0.0
         history = collections.deque(maxlen=UNDO_STEPS)  # (dt, left, right) of the recent steps, for the undo
@@ -222,6 +235,8 @@ def run(name, seconds, baseline=False, use_curve=True, stop_event=None, stop_onl
         reason = str(over)
     except NoLaneAtStart:
         reason = 'no lane at start: put the robot on the lane'
+    except NotInLot:
+        reason = 'not in the parking lot: put the robot in the lot'
     except CameraFrozen:
         reason = 'camera frozen'
     except BatteryLow as low:
