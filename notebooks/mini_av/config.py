@@ -166,9 +166,12 @@ PARK_LOST = 0.5            # seconds without the lot's tape in view while drivin
 # Leaving the lot (PARK6): the run starts parked, backs out into the lane and turns the chosen way
 PARK_INSIDE_ROW = 0.8      # standing in the lot, its tape reaches this row (parked perfectly: the P to 0.85, the corners 0.99)
 LEAVE_SPEED = 0.30         # backwards, slowly
-LEAVE_KP = 0.6             # backing out: steering per unit of the P's x away from where it was at the start (PARK9);
+LEAVE_KP = 0.3             # backing out: steering per unit of the P's x away from where it was at the start (PARK9);
                            # 0.15 on the mean of all lot tape let the robot yaw 20 degrees (park_cycle11, PARK16)
-LEAVE_TURN_LIMIT = 0.1     # largest steering while backing out
+LEAVE_TURN_LIMIT = 0.06    # largest steering while backing out (0.6 and 0.1 turned it about 17 degrees on a P lost
+                           # in the glare, park_cycle17; the squaring up after it takes out the rest, PARK20)
+LEAVE_P_TOP = 0.43         # backing out, the P's top up at this row is leaving the view (the mask starts at 0.40):
+                           # from then on straight back; the next piece up gave a false error (park_cycle17, PARK20)
 LEAVE_LANE_ROW = 0.70      # backing out, the lane's near line (now ahead) up to this row: the robot is in the lane's
                            # middle (0.66 when squared up before driving in, run park_in1; 0.67 backed out about 10 %
                            # too far: user, PARK11)
