@@ -32,7 +32,8 @@ TURN_BACK = 'turn_back'  # extra phase: turn_in went past the lane, turn the oth
 STOP_PHASES = ('brake', 'back', 'wait')  # standing in front of a cup: back up once if it is too close
 PARK_PHASES = ('pass', 'brake', 'turn', 'align', 'enter')  # on until beside the lot, stand, turn to it, square up,
                                                           # drive in (PARK1, PARK3, PARK4)
-PARK_RETRY_PHASES = ('turn_back', 'shift')  # off-center after squaring up: back along the lane, shift, turn again (PARK7)
+# off-center after squaring up, the phases turn_back and shift run between align and turn (PARK7); next_park_phase
+# only steps through PARK_PHASES
 LEAVE_PHASES = ('back', 'turn')  # out of the lot backwards, then onto the lane the chosen way (PARK6)
 PHASE_LIMITS = {'brake': config.AVOID_BRAKE, 'turn_out': config.TURN_OUT_MAX, 'arc': config.ARC_MAX,
                 'turn_in': config.TURN_IN_MAX, TURN_BACK: config.TURN_BACK_MAX}  # seconds before the lane counts as lost
@@ -370,7 +371,9 @@ class Decision(object):
                 self.park_halt('a cup in the way of parking', now)
                 return
             self.watch_lane(percept, now)
-            if self.state == PARKING and elapsed >= config.PARK_PASS[self.park_side]:
+            if self.state == LINE_RECOVERY:  # back on the lane, a new pass would start from the wrong place
+                self.park_halt('parking: lane lost in the pass beside the lot', now)
+            elif self.state == PARKING and elapsed >= config.PARK_PASS[self.park_side]:
                 self.next_park_phase(now)
         elif phase == 'brake':
             if elapsed >= config.AVOID_BRAKE:
@@ -397,9 +400,9 @@ class Decision(object):
                 self.park_phase, self.phase_since, self.edge_angle = 'turn', now, None
         else:  # enter
             lot = percept['lot']
-            if lot is not None:
+            if lot_seen(percept):  # the park model too: a stray yellow spot must not end the park
                 self.lot_seen_at = now
-            if lot is not None and lot[3] >= config.PARK_STOP_TOP:
+            if lot_seen(percept) and lot[3] >= config.PARK_STOP_TOP:
                 self.park_halt('parked', now)
             elif now - self.lot_seen_at >= config.PARK_LOST:
                 self.park_halt('parking: lost the lot while driving in', now)
@@ -422,8 +425,11 @@ class Decision(object):
         """Squared up: drive in if the lot is straight ahead; else turn back along the lane, shift by its offset and
         turn to it again (PARK7). Facing a lot on the left (clockwise), the lane runs on to the right: a lot right of
         center is further along it, so the shift goes forward"""
-        offset = None if lot is None or lot[5] is None else lot[5] - config.PARK_MID_X
-        if offset is None or abs(offset) <= config.PARK_OFF:
+        if lot is None or lot[4] is None:  # never drive in blind
+            self.park_halt('parking: the lot is not in view after the turn', now)
+            return
+        offset = lot[4] - config.PARK_MID_X
+        if abs(offset) <= config.PARK_OFF:
             self.lot_seen_at = now
             self.next_park_phase(now)
         elif self.park_tries < config.PARK_RETRIES:

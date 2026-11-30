@@ -52,22 +52,18 @@ def draw(picture, bgr):
 
 
 def find_lot(bgr):
-    """Returns (center x -1..1, lowest row 0..1, pixels, highest row 0..1, far x -1..1, middle x -1..1 or None) of the
-    yellow tape on the floor, or None if there is none. Facing the lot: the highest piece is the P beyond its end
-    line, its top comes down as the robot drives in (PARK3), far x is its center (PARK10); middle x is halfway
-    between the two side lines at MID_ROW, a point on the lot's center line ahead of the robot (PARK12)"""
+    """Returns (center x -1..1, lowest row 0..1, pixels, highest row 0..1, middle x -1..1 or None) of the yellow tape
+    on the floor, or None if there is none. Facing the lot: the highest tape is the top of the P beyond its end line,
+    it comes down as the robot drives in (PARK3); middle x is halfway between the two side lines at MID_ROW, a point
+    on the lot's center line ahead of the robot (PARK12)"""
     pixels = lot_pixels(bgr)
-    count, labels, stats, _ = cv2.connectedComponentsWithStats(pixels)
-    ys, xs = np.nonzero(labels)
+    ys, xs = np.nonzero(pixels)
     if len(xs) == 0:
         return None
     height, width = bgr.shape[:2]
-    far = 1 + int(np.argmin(stats[1:, cv2.CC_STAT_TOP]))
-    far_x = stats[far, cv2.CC_STAT_LEFT] + stats[far, cv2.CC_STAT_WIDTH] / 2.0
     row = int(MID_ROW * height)
     columns = np.nonzero(pixels[row - 1:row + 2].any(axis=0))[0]
     middle = None
     if len(columns) and columns.max() - columns.min() >= MID_WIDTH:
         middle = (columns.min() + columns.max()) / float(width) - 1.0
-    return (xs.mean() / (width / 2.0) - 1.0, ys.max() / float(height), int(len(xs)), ys.min() / float(height),
-            far_x / (width / 2.0) - 1.0, middle)
+    return xs.mean() / (width / 2.0) - 1.0, ys.max() / float(height), int(len(xs)), ys.min() / float(height), middle

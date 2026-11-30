@@ -43,7 +43,6 @@ const EDGES = [
   ['SLOW_DOWN', 'LINE_RECOVERY', { x: 110, y: 200 }],
   ['OBSTACLE_AVOIDANCE', 'HALT'], ['LINE_RECOVERY', 'HALT'],  // FOLLOW -> HALT only in baseline runs
   ['ROAD_FOLLOWING', 'PARKING'], ['SLOW_DOWN', 'PARKING'], ['PARKING', 'ROAD_FOLLOWING'], ['PARKING', 'HALT'],
-  ['PARKING', 'LINE_RECOVERY', { x: 560, y: 330 }],
   ['IDLE', 'LEAVE_PARKING'], ['LEAVE_PARKING', 'ROAD_RECOVERY', { x: 250, y: 410 }], ['LEAVE_PARKING', 'LINE_RECOVERY'],
   ['HALT', 'IDLE', { x: 350, y: 560 }],
 ];
@@ -176,7 +175,8 @@ function render(s) {
   parkArmed = Boolean(s.park_armed);
   put('park-armed', yesNo(s.park_armed));
   $('park').classList.toggle('armed', parkArmed);
-  put('park', parkArmed ? 'Parking armed: press to cancel' : 'Park at next lot');
+  const parking = v.mode === 'PARKING' && v.phase !== 'pass';  // after the pass only STOP cancels (decision.py)
+  put('park', parking ? 'Parking: STOP to cancel' : parkArmed ? 'Parking armed: press to cancel' : 'Park at next lot');
   put('lot-visible', fmt(v.lot_visible));
   put('lot-pos', v.lot_x == null ? '-' : `${fmt(v.lot_x)} / ${fmt(v.lot_row)}`);
 
