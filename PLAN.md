@@ -15,7 +15,7 @@ Version: 2026-10-26, draft 3 (no dates in the repo; order of section 6 approved,
 | M2 Avoidance + recovery | **coded, not driven** | obstacle model v3, stop at a cup shown live (`DEMO1`), timed swerve + `ROAD_RECOVERY` (`AVOID1`) | track test; `PASS2` (no trigger in sharp curves) not in `decision.py` |
 | M3 Signs | not started | nothing | signs are being bought |
 | M4 Intersection | not started | nothing | intersection not taped yet |
-| M5 Parking | not started | nothing | parking space not taped yet |
+| M5 Parking | **in progress** | yellow lot taped beside a straight; `park_mask.py`, park model (`PARK1`), cockpit "Park at next lot" + `PARKING` pass and stop beside the lot (`PARK2`) | calibrate `PARK_PASS` on the track; turn in and stop at the P (`PARK3`), leave the lot (start from the lot, both directions), retry |
 | M6 State machine | **partial** | `decision.py` with the guide's state names, `STATE_MACHINE.md` table + Mermaid (`SM1`) | structure differs from Guide #2 (section 2); TURN / PARKING / STOP-sign states missing |
 | M7 ACC | not started | speed is already `min(curve speed, steering speed)` | second JetBot, lead detection, lead program, gap control |
 | M8 Final + slides | not started | run logs, `tools/analyze_runs.py`, experiment records in `DECISIONS.md` | videos, slides, data summary, ZIP |
