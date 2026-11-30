@@ -157,7 +157,9 @@ PARK_LOST = 0.5            # seconds without the lot's tape in view while drivin
 # Leaving the lot (PARK6): the run starts parked, backs out into the lane and turns the chosen way
 PARK_INSIDE_ROW = 0.65     # standing in the lot, its tape reaches this row (parked perfectly: the P to 0.85, the corners
                            # 0.99; in dim light the corners are missed and the P alone reaches 0.71, PARK22)
-LEAVE_SPEED = 0.30         # backwards, slowly
+LEAVE_SPEED = 0.32         # backwards, slowly
+LEAVE_KICK = (0.36, 0.2)   # wheel speed and seconds at the start of backing out: at 0.29 / 0.31 from standstill the
+                           # robot did not move twice (park_cycle27, 28; PARK28)
 LEAVE_KA = 0.004           # backing out: steering per degree of the lane line's angle once it is in view (PARK23);
                            # steering on the lot tape or the P went wrong when pieces left the view (park_cycle22)
 LEAVE_LINE_ROW = 0.95      # the lane line counts once its lowest tape is above this row (at the bottom edge the angle

@@ -150,8 +150,9 @@ class Controller(object):
         (clockwise: right), slow near the lane"""
         if phase == 'back':
             turn = clamp(config.LEAVE_KA * back_error, -config.LEAVE_TURN_LIMIT, config.LEAVE_TURN_LIMIT)
+            speed = config.LEAVE_KICK[0] if elapsed < config.LEAVE_KICK[1] else config.LEAVE_SPEED  # break free
             # the left motor is stronger (MOTOR_TRIM < 0): backwards it, too, gets the smaller speed
-            return -config.LEAVE_SPEED - config.MOTOR_TRIM + turn, -config.LEAVE_SPEED + config.MOTOR_TRIM - turn
+            return -speed - config.MOTOR_TRIM + turn, -speed + config.MOTOR_TRIM - turn
         if phase == 'align' and elapsed < config.BRAKE[1]:  # stop the backward roll at once (PARK26)
             return config.BRAKE[0], config.BRAKE[0]
         if phase in ('align', 'square'):
