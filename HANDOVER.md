@@ -26,6 +26,30 @@ For the next Claude session. Read this, then `CLAUDE.md` (6.1b where what is, 6.
   leaving phases on made-up percepts) and `usb/logs/test_avoid.py` (157 checks). Run summaries: `park_summary.py`,
   `watch.py` in the same folder. Calibration photos of the perfect pose: `usb/images/park_calibration/`.
 
+## Open for the next session (2026-11-30, end; improvements and debts only, no new topics)
+
+1. **Drive `PARK24`-`PARK28`** (built, never driven): one cycle each way with the lights on, user rates; calibrate
+   `PARK_TURN_EARLY`, `LEAVE_LANE_ROW`, `PARK_PASS`. Then check the wobble on a plain drive run against
+   `2026-11-30_03-09-52` (loop 0.056 s per step).
+2. **Parking retry is missing.** The guide asks for "failure/retry behavior" (Task 5) and `PLAN.md` row 5 still says
+   "retry: reverse and approach again; `PARK_RETRIES`". `PARK26` removed the line-up with its retries, so every
+   parking failure ends in `HALT`. Propose a retry (for example: back out as in `LEAVE_PARKING`, pass and try once
+   more) and fix `PLAN.md` row 5 to match.
+3. **Lot in dim light:** the tape's value drops under `park_mask.VALUE_MIN` 140 and the lot is lost
+   (`park_cycle29`). Measure the tape in evening frames, then a lower or relative value threshold; maybe add dim
+   frames to the park model's training (it was validated on two bright sessions only).
+4. **Parking checks are not in the offline check:** `test_avoid.py` has 0 parking checks; they live in
+   `session_tools_2026-11-30/park_check.py` (fixed to pass after `PARK26`). Merge them into `test_avoid.py`.
+5. **Dead code from `PARK24`/`PARK26`:** `park_mask.find_lot` still computes the lot's middle (`MID_ROW`,
+   `MID_WIDTH`), logged as `lot_middle`, but no decision uses it any more. Remove it (with the log column) or
+   keep it on purpose as a measurement and say so in `DECISIONS.md`.
+6. **Missed paperwork:** `results/` has only `week1`; the weekly `results/week<N>/summary.md` (`guide/WEEKLY.md`,
+   Thursday upload) is missing for weeks 2-5. No speaking notes for the Week 5 deck (`SPEAKING_week5.md`).
+7. **Week 5 deck frames** (`presentation/week5.html`, slide 5) come from `park_cycle24`, made before `PARK24`-`PARK28`:
+   once item 1 passes, redraw them from a new run (`usb/images/presentation/week5/frames.py`, then
+   `build_week5.py`, `print_week5.py`).
+8. **Parking at the end of a full course** (`S13`) is still open in `PLAN.md`: so far only lot -> lap -> lot.
+
 ## Start notes of 2026-11-29 (swerve and wobble, done)
 
 - Everything is committed and pushed on `master`; no other branches of ours, no worktrees. The skill
