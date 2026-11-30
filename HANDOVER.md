@@ -23,7 +23,8 @@ S1j), `notebooks/mini_av/STATE_MACHINE.md`.
   the turn in ends when the lane is found again (`ARC13`), passing right the turn in row follows the crossing angle
   (`ARC14`), the swerve starts at 28 cm (`AVOID5`).
 - Next, with the user:
-  1. Anticlockwise with the same cups: `ARC9`-`ARC14` were tuned clockwise (passing right); passing left keeps row 160.
+  1. Anticlockwise run `02-42-34`: 7 of 7 back, user mostly good; `ARC15` applies the angle rule to both sides (not
+     driven yet).
   2. The wobble after the sharp curve is lane following, not the swerve (`sharp_exit.py`: lane_x -0.22..+0.11 after
      it, as on 2026-11-23): a separate steering step, propose before changing.
 - Tools (USB `usb/logs/session_tools_2026-11-26/`): `rate.py` (one line per swerve: curve time to the crossing, turn

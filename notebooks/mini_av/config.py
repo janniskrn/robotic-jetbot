@@ -103,10 +103,10 @@ TAPE_MIDDLE_ROW = 160 / 224.0  # straights: after the crossing, the far border d
                                # rolls on a few cm into the lane's middle (ARC7, ARC13: 185 rolled onto the far border
                                # with the tighter curve, the rejoins rated good turned in at 156-161). Not in curves (ARC8);
                                # used when no far border angle was seen
-MIDDLE_ROWS = (140 / 224.0, 175 / 224.0)  # passing right, that row when it crosses the lane steeply / flat: a steep crossing
+MIDDLE_ROWS = (140 / 224.0, 175 / 224.0)  # that row when the robot crosses the lane steeply / flat: a steep crossing
 MIDDLE_ANGLES = (8.0, 22.0)               # needs a long turn in that rolls the robot on, a flat one a short turn; by
                                           # the far border's tape angle, 8 degrees or less = steep, 22 or more = flat,
-                                          # in between in proportion (ARC14)
+                                          # in between in proportion (ARC14; both sides ARC15)
 ARC_STRAIGHT_AFTER = 2.9   # seconds after which the curve goes straight (after ARC_TURN_MIN): no circling (ARC6)
 ARC_MAX = 8.0              # seconds the curve may take in all
 

@@ -118,11 +118,10 @@ def bends_our_way(percept, direction):
             and (turn > 0) == (direction == 'cw'))
 
 
-def middle_row(angle, side):
-    """Far border row at which a straight swerve turns in. Passing right (the turn in is a right turn, which rolls the
-    robot on): earlier when it crosses the lane steeply (a long turn in), later when it comes in flat (ARC14).
-    TAPE_MIDDLE_ROW passing left (a left turn does not roll on) or without an angle"""
-    if angle is None or side == 'left':
+def middle_row(angle):
+    """Far border row at which a straight swerve turns in: earlier when the robot crosses the lane steeply (the long turn
+    in rolls it on), later when it comes in flat (ARC14, both sides ARC15); TAPE_MIDDLE_ROW without an angle"""
+    if angle is None:
         return config.TAPE_MIDDLE_ROW
     steep, flat = config.MIDDLE_ANGLES
     share = min(1.0, max(0.0, (abs(angle) - steep) / (flat - steep)))
@@ -369,7 +368,7 @@ class Decision(object):
         if self.crossed_at is not None and percept['tape_angle'] is not None:
             self.far_angle = percept['tape_angle']
         middle = (not self.cup_in_curve and self.crossed_at is not None  # straights only: in a curve too early (ARC8)
-                  and coming >= middle_row(self.far_angle, self.pass_side()))  # far border near (ARC7, ARC14)
+                  and coming >= middle_row(self.far_angle))  # far border near (ARC7, ARC14)
         if self.past_from is not None:
             return middle or now - self.past_from >= past
         if not self.go_straight:  # the wheels curved since the last step
