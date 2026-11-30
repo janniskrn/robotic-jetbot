@@ -368,7 +368,7 @@ class Decision(object):
                 self.park_halt('a cup in the way of parking', now)
                 return
             self.watch_lane(percept, now)
-            if self.state == PARKING and elapsed >= config.PARK_PASS:
+            if self.state == PARKING and elapsed >= config.PARK_PASS[self.park_side]:
                 self.next_park_phase(now)
         elif phase == 'brake':
             if elapsed >= config.AVOID_BRAKE:
