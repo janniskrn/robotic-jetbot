@@ -132,9 +132,10 @@ PARK_TURN_EARLY = 20.0     # the turn to the lot ends this many degrees before t
                            # rolls on 14 (left) to 19 (right) degrees (park_cycle7_ccw, PARK14)
 PARK_ALIGN_DEG = 2.0       # the lane edge ahead within this many degrees of horizontal: square to the lot (PARK4)
 PARK_FINE_DEG = 5.0        # further off than this a nudge uses both wheels (about 5 degrees), closer one wheel (about 1)
-PARK_NUDGE = (0.33, 0.05)  # wheel speed and seconds of one small turn while squaring up, on one wheel (the other
+PARK_NUDGE = (0.36, 0.05)  # wheel speed and seconds of one small turn while squaring up, on one wheel (the other
                            # stands): both wheels turned 2-10 degrees per nudge (park_cycle5_ccw), one wheel about half
-                           # (the turn overshoots about 14 degrees, turn test 04-53-10; PARK5, PARK11)
+                           # (the turn overshoots about 14 degrees, turn test 04-53-10; PARK5, PARK11); one wheel at
+                           # 0.33 often did not move it (park_cycle22): 0.36 (PARK23)
 PARK_NUDGE_LONGER = (0.5, 0.03, 0.15)  # a nudge that turned less than 0.5 degrees: the next one 0.03 s longer, up to
                            # 0.15 s (park_cycle12: stuck at -7.6 degrees for 4 s of 0.05 s nudges, PARK17)
 PARK_NUDGE_WAIT = 0.35     # seconds standing still before the angle is read again (camera lag about 0.15 s)
@@ -167,12 +168,12 @@ PARK_LOST = 0.5            # seconds without the lot's tape in view while drivin
 PARK_INSIDE_ROW = 0.65     # standing in the lot, its tape reaches this row (parked perfectly: the P to 0.85, the corners
                            # 0.99; in dim light the corners are missed and the P alone reaches 0.71, PARK22)
 LEAVE_SPEED = 0.30         # backwards, slowly
-LEAVE_KP = 0.3             # backing out: steering per unit of the P's x away from where it was at the start (PARK9);
-                           # 0.15 on the mean of all lot tape let the robot yaw 20 degrees (park_cycle11, PARK16)
-LEAVE_TURN_LIMIT = 0.06    # largest steering while backing out (0.6 and 0.1 turned it about 17 degrees on a P lost
-                           # in the glare, park_cycle17; the squaring up after it takes out the rest, PARK20)
-LEAVE_P_TOP = 0.43         # backing out, the P's top up at this row is leaving the view (the mask starts at 0.40):
-                           # from then on straight back; the next piece up gave a false error (park_cycle17, PARK20)
+LEAVE_KA = 0.004           # backing out: steering per degree of the lane line's angle once it is in view (PARK23);
+                           # steering on the lot tape or the P went wrong when pieces left the view (park_cycle22)
+LEAVE_LINE_ROW = 0.95      # the lane line counts once its lowest tape is above this row (at the bottom edge the angle
+                           # jumped between +38 and -53 degrees)
+LEAVE_LINE_ANGLE = 45.0    # angles this steep or steeper are not the lane line
+LEAVE_TURN_LIMIT = 0.06    # largest steering while backing out
 LEAVE_LANE_ROW = 0.77      # backing out, the lane's near line (now ahead) up to this row: stop; the robot rolls on to
                            # about 0.07 less and stands in the lane's middle (0.70 ended at 0.62-0.63, user: too far
                            # backwards, PARK11, PARK21)
@@ -183,7 +184,8 @@ LEAVE_TURN_MIN = 0.3       # leaving: seconds of the fast turn before the lane m
 LEAVE_X_DEG = 40.0         # leaving, squaring up to the lane: lane_x as degrees for the nudges (0.05 is 2 degrees);
                            # the fast turn stops at the first lane seen, the robot rolls on about 20 degrees, and
                            # stopping at the lane found went past it and lost it (park_cycle17, 19; PARK21)
-LEAVE_ALIGN_X = 0.05       # |lane_x| within which the robot points along the lane
+LEAVE_ALIGN_X = 0.08       # |lane_x| within which the robot points along the lane (lane_x jitters by about 0.03)
+LEAVE_SQUARE_MAX = 3.0     # seconds squaring along the lane may take; then lane following steers on (PARK23)
 LEAVE_LANE_HINT = 0.15     # lane model value that ends the fast turn: it rolls on about 0.15 s past the stop; at 0.54
                            # it ended past the lane (park_cycle20, PARK22)
 LEAVE_TURN_MAX = 3.0       # seconds the turn onto the lane may take

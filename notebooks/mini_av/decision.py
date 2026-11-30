@@ -190,9 +190,7 @@ class Decision(object):
         self.shift = 0.0          # seconds to drive along the lane: + forward, - backward
         self.leave_phase = LEAVE_PHASES[0]
         self.line_under = False   # backing out: the lane's near line has come into view at the bottom
-        self.back_x = None        # backing out: the P's x at the start, kept to back out straight (PARK9, PARK16)
-        self.back_error = 0.0     # how far the P's x is from back_x now (+ right: the robot yawed left)
-        self.p_gone = False       # backing out: the P has reached the top of the view
+        self.back_error = 0.0     # backing out: the lane line's angle, 0 until it is in view (+: turn right, PARK23)
         self.line_recovery = line_recovery
         self.stop_only = stop_only
         self.fixed_side = pass_side
@@ -455,7 +453,7 @@ class Decision(object):
         """Called by drive.py at the start of a run in the lot: direction 'cw' or 'ccw' is the way round the lap"""
         self.direction = direction
         self.leave_phase, self.line_under = LEAVE_PHASES[0], False
-        self.back_x, self.back_error, self.p_gone = None, 0.0, False
+        self.back_error = 0.0
         self.enter(LEAVE_PARKING, now)
         self.phase_since = now
 
@@ -467,14 +465,9 @@ class Decision(object):
         square: nudges on lane_x until the robot points along the lane, then ROAD_FOLLOWING (PARK21, PARK22)"""
         elapsed, row = now - self.phase_since, percept['tape_row']
         if self.leave_phase == 'back':
-            lot = percept['lot']
-            if lot is not None and lot[3] <= config.LEAVE_P_TOP:
-                self.p_gone = True  # the P leaves the view at the top: straight back from here (PARK20)
-            if lot is not None and not self.p_gone:  # the P: the mean of all lot tape shifts (PARK16)
-                self.back_x = lot[5] if self.back_x is None else self.back_x
-                self.back_error = lot[5] - self.back_x
-            elif self.p_gone:
-                self.back_error = 0.0
+            angle = percept['tape_angle']
+            in_view = 0 < row <= config.LEAVE_LINE_ROW and angle is not None and abs(angle) < config.LEAVE_LINE_ANGLE
+            self.back_error = angle if in_view else 0.0  # straight back until the lane line is in view (PARK23)
             self.line_under = self.line_under or row >= config.TAPE_PAST_ROW
             if self.line_under and 0 < row <= config.LEAVE_LANE_ROW:
                 self.leave_phase, self.phase_since = 'align', now
@@ -497,7 +490,7 @@ class Decision(object):
                 # ROAD_RECOVERY turned away from the pass side without the lane and took it the other way round (PARK18)
                 self.lost_since = None
                 self.enter(ROAD_FOLLOWING, now)
-            elif elapsed >= config.PARK_ALIGN_MAX:
+            elif elapsed >= config.LEAVE_SQUARE_MAX:
                 self.lost_since = None
                 self.enter(ROAD_FOLLOWING, now)  # as it stands: lane following steers on
 
