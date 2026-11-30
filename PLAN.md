@@ -295,7 +295,7 @@ step test from now on (slides).
 
 | Date | Change |
 | :--- | :--- |
-| 2026-11-29 | `ARC15` (`ARC14` for passing left too); track anticlockwise 7 of 7 back, user: mostly good, steep too far / flat short; offline 156 checks |
+| 2026-11-29 | `ARC15` (`ARC14` for passing left too); track anticlockwise run `02-51-03`: user: all cups and recoveries perfect; offline 156 checks |
 | 2026-11-29 | `ARC14` (passing right: turn in row by the crossing angle, 140 steep to 175 flat); track: curve cup good, straights short / too far; offline 155 checks |
 | 2026-11-29 | `ARC13` (straights turn in at row 160; turn in ends when the lane is found again); track 7 of 7 swerves back, user: curve perfect, straights too far / odd turn; offline 154 checks |
 | 2026-11-29 | `ARC12` (`ARC11` undone; long turns speed up; far border mark one step ahead); offline 153 checks |

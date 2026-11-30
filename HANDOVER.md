@@ -23,10 +23,11 @@ S1j), `notebooks/mini_av/STATE_MACHINE.md`.
   the turn in ends when the lane is found again (`ARC13`), passing right the turn in row follows the crossing angle
   (`ARC14`), the swerve starts at 28 cm (`AVOID5`).
 - Next, with the user:
-  1. Anticlockwise run `02-42-34`: 7 of 7 back, user mostly good; `ARC15` applies the angle rule to both sides (not
-     driven yet).
-  2. The wobble after the sharp curve is lane following, not the swerve (`sharp_exit.py`: lane_x -0.22..+0.11 after
-     it, as on 2026-11-23): a separate steering step, propose before changing.
+  1. Swerve done (user 2026-11-29: clockwise good, anticlockwise run `02-51-03` all cups and recoveries perfect).
+  2. Open: the wobble at curve exits (sharp curve, and the long curve on the way into a cup) is lane following, not the
+     swerve: run `02-51-03` at 49.5-50.4 s steering -0.12 -> +0.14 within 0.5 s while lane_x jumped -0.21 -> +0.36 as
+     the curve model dropped from -0.97 to straight; P alone gives about 0.04, so likely the D term on the jump. A
+     separate steering step, proposed to the user, not started.
 - Tools (USB `usb/logs/session_tools_2026-11-26/`): `rate.py` (one line per swerve: curve time to the crossing, turn
   in row, lane_x after), `rejoin_pos.py` (position in the lane after the rejoin from the frames), `sharp_exit.py`
   (swing after sharp curves), `yaw.py` (turn from the frames; too noisy, not used).
