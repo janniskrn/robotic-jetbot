@@ -172,10 +172,15 @@ LEAVE_TURN_LIMIT = 0.06    # largest steering while backing out (0.6 and 0.1 tur
                            # in the glare, park_cycle17; the squaring up after it takes out the rest, PARK20)
 LEAVE_P_TOP = 0.43         # backing out, the P's top up at this row is leaving the view (the mask starts at 0.40):
                            # from then on straight back; the next piece up gave a false error (park_cycle17, PARK20)
-LEAVE_LANE_ROW = 0.70      # backing out, the lane's near line (now ahead) up to this row: the robot is in the lane's
-                           # middle (0.66 when squared up before driving in, run park_in1; 0.67 backed out about 10 %
-                           # too far: user, PARK11)
+LEAVE_LANE_ROW = 0.77      # backing out, the lane's near line (now ahead) up to this row: stop; the robot rolls on to
+                           # about 0.07 less and stands in the lane's middle (0.70 ended at 0.62-0.63, user: too far
+                           # backwards, PARK11, PARK21)
 LEAVE_BACK_MAX = 4.0       # seconds backing out may take (2.0 from a straight pose; 3.0 was too short from a pose 22 degrees off, park_cycle4_ccw)
-LEAVE_TURN_MIN = 0.6       # seconds of a turn onto the lane before the lane counts: 90 degrees at TURN_BACK_SPEED take
-                           # about 0.75 s; 0.4 let it end at about 50 degrees (park_cycle15_ccw, PARK18)
+TURN_BACK_MIN = 0.6        # seconds of the line-up's turn back before the lane counts: 90 degrees at TURN_BACK_SPEED
+                           # take about 0.75 s; 0.4 let it end at about 50 degrees (park_cycle15_ccw, PARK18)
+LEAVE_TURN_MIN = 0.3       # leaving: seconds of the fast turn before the lane model counts (facing out it sees no lane)
+LEAVE_X_DEG = 40.0         # leaving, squaring up to the lane: lane_x as degrees for the nudges (0.05 is 2 degrees);
+                           # the fast turn stops at the first lane seen, the robot rolls on about 20 degrees, and
+                           # stopping at the lane found went past it and lost it (park_cycle17, 19; PARK21)
+LEAVE_ALIGN_X = 0.05       # |lane_x| within which the robot points along the lane
 LEAVE_TURN_MAX = 3.0       # seconds the turn onto the lane may take

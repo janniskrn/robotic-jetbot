@@ -34,7 +34,8 @@ PARK_PHASES = ('pass', 'brake', 'turn', 'align', 'enter')  # on until beside the
                                                           # drive in (PARK1, PARK3, PARK4)
 # off-center after squaring up, the phases turn_back and shift run between align and turn (PARK7); next_park_phase
 # only steps through PARK_PHASES
-LEAVE_PHASES = ('back', 'align', 'turn')  # out of the lot backwards, square to the lane, onto it (PARK6, PARK15)
+LEAVE_PHASES = ('back', 'align', 'turn', 'square')  # out of the lot backwards, square to the line, turn onto the lane,
+                                                    # square along it (PARK6, PARK15, PARK21)
 PHASE_LIMITS = {'brake': config.AVOID_BRAKE, 'turn_out': config.TURN_OUT_MAX, 'arc': config.ARC_MAX,
                 'turn_in': config.TURN_IN_MAX, TURN_BACK: config.TURN_BACK_MAX}  # seconds before the lane counts as lost
 
@@ -394,7 +395,7 @@ class Decision(object):
             if self.square_up(percept['tape_angle'], elapsed, now):
                 self.line_up(percept['lot'], percept['tape_angle'], now)
         elif phase == 'turn_back':
-            if elapsed >= config.LEAVE_TURN_MIN and lane_found(percept, config.TURN_IN_CENTERED):
+            if elapsed >= config.TURN_BACK_MIN and lane_found(percept, config.TURN_IN_CENTERED):
                 self.park_phase, self.phase_since = 'shift', now
             elif elapsed >= config.LEAVE_TURN_MAX:
                 self.park_halt('parking: the turn back did not find the lane', now)
@@ -462,7 +463,8 @@ class Decision(object):
         """back: straight backwards until the lane's near line, which comes into view at the bottom, is up at
         LEAVE_LANE_ROW (the robot stands in the lane's middle); align: square up to that line as before driving in
         (crossing the tape turned the robot 7-16 degrees, PARK15); turn: in place toward the driving direction
-        (clockwise: right, the lot is on the left of the lap) until the lane is found along it, then ROAD_FOLLOWING"""
+        (clockwise: right, the lot is on the left of the lap) until the lane model first sees the lane; square: nudges
+        on lane_x until the robot points along the lane, then ROAD_FOLLOWING (PARK21)"""
         elapsed, row = now - self.phase_since, percept['tape_row']
         if self.leave_phase == 'back':
             lot = percept['lot']
@@ -482,13 +484,22 @@ class Decision(object):
         elif self.leave_phase == 'align':
             if self.square_up(percept['tape_angle'], elapsed, now):
                 self.leave_phase, self.phase_since = 'turn', now
-        elif elapsed >= config.LEAVE_TURN_MIN and lane_found(percept, config.TURN_IN_CENTERED):
-            # lane following centers the robot; ROAD_RECOVERY turned away from the pass side without the lane in view
-            # and took the lane the other way round (park_cycle15_ccw, PARK18)
-            self.lost_since = None
-            self.enter(ROAD_FOLLOWING, now)
-        elif elapsed >= config.LEAVE_TURN_MAX:
-            self.lane_gone(now)
+        elif self.leave_phase == 'turn':
+            if elapsed >= config.LEAVE_TURN_MIN and sees_lane(percept):
+                self.leave_phase, self.phase_since = 'square', now
+                self.start_square_up(now)
+            elif elapsed >= config.LEAVE_TURN_MAX:
+                self.lane_gone(now)
+        else:  # square: lane_x as an angle; without the lane in view on the way the turn went
+            onward = 10.0 if self.direction == 'cw' else -10.0
+            error = config.LEAVE_X_DEG * percept['lane_x'] if sees_lane(percept) else onward
+            if self.square_up(error, elapsed, now) and lane_found(percept, config.LEAVE_ALIGN_X):
+                # ROAD_RECOVERY turned away from the pass side without the lane and took it the other way round (PARK18)
+                self.lost_since = None
+                self.enter(ROAD_FOLLOWING, now)
+            elif elapsed >= config.PARK_ALIGN_MAX:
+                self.lost_since = None
+                self.enter(ROAD_FOLLOWING, now)  # as it stands: lane following steers on
 
     def next_park_phase(self, now):
         self.park_phase, self.phase_since = PARK_PHASES[PARK_PHASES.index(self.park_phase) + 1], now

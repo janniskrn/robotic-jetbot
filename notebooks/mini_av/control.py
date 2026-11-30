@@ -151,12 +151,12 @@ class Controller(object):
     def leave(self, phase, direction, elapsed, back_error=0.0, nudge=0):
         """Returns (left, right) leaving the lot (decision.LEAVE_PHASES): back = straight backwards, steered so the lot
         P stays where it was in the image (back_error > 0: it moved right, the robot yawed left, so turn right:
-        the left wheel backs slower); align = the nudges of squaring up before parking; turn = in place toward the
-        driving direction (clockwise: right)"""
+        the left wheel backs slower); align, square = the nudges of squaring up before parking; turn = in place
+        toward the driving direction (clockwise: right)"""
         if phase == 'back':
             turn = clamp(config.LEAVE_KP * back_error, -config.LEAVE_TURN_LIMIT, config.LEAVE_TURN_LIMIT)
             return -config.LEAVE_SPEED + turn, -config.LEAVE_SPEED - turn
-        if phase == 'align':
+        if phase in ('align', 'square'):
             return self.park('align', None, elapsed, None, nudge)
         spin = (1.0 if direction == 'cw' else -1.0) * config.TURN_BACK_SPEED
         return spin, -spin
