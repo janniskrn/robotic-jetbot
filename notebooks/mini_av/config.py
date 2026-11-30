@@ -16,6 +16,7 @@ CURVE_SMOOTHING = 0.3         # weight of a new curve prediction in the running 
 STEERING_KP = 0.15      # wheel speed difference per unit of lane_x (0.35 made the robot swing)
 STEERING_KD = 0.06      # per unit of lane_x change per second (damping; 0.03 let the swing grow at 0.39)
 D_SMOOTHING = 0.5       # weight of the new lane_x in the smoothed value the D term uses (P stays on the raw value)
+STEERING_D_MAX = 0.04   # largest turn the D term may add: its spikes at curve exits and rejoins drove the wobble (STEER4)
 FEEDFORWARD_GENTLE = 0.015  # base turn in a gentle curve (times the curve model's probability)
 FEEDFORWARD_SHARP = 0.04    # base turn in a sharp curve (0.07 cut over the inner line)
 FEEDFORWARD_MIN_DIR = 0.2   # |curve_dir| below which the curve's direction is unclear: no feedforward (DATA2)

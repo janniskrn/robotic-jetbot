@@ -75,8 +75,8 @@ class Controller(object):
         change = 0.0 if last is None else (self.d_lane_x - last) / dt
         # gain scheduling: the faster the robot, the more a correction moves it before the next frame
         schedule = config.STEERING_REF_SPEED / max(self.speed, config.STEERING_REF_SPEED)
-        wanted = (schedule * (config.STEERING_KP * lane_x + config.STEERING_KD * change)
-                  + self.feedforward(curve_probs, curve_dir))
+        damping = clamp(config.STEERING_KD * change, -config.STEERING_D_MAX, config.STEERING_D_MAX)
+        wanted = schedule * (config.STEERING_KP * lane_x + damping) + self.feedforward(curve_probs, curve_dir)
         self.steering = limit_change(wanted, self.steering, config.STEERING_RATE, config.STEERING_RATE, dt)
         if self.use_curve:
             target = self.target_speed(curve_probs, lane_x)
