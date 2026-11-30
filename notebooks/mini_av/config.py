@@ -131,6 +131,12 @@ PARK_NUDGE = (0.33, 0.05)  # wheel speed and seconds of one small turn in place 
                            # about 14 degrees, turn test 04-53-10; 0.35 for 0.08 s turned about 10 degrees, PARK5)
 PARK_NUDGE_WAIT = 0.35     # seconds standing still before the angle is read again (camera lag about 0.15 s)
 PARK_ALIGN_MAX = 3.0       # seconds the squaring up may take; then the robot drives in as it stands
+PARK_OFF = 0.2             # squared up, the lot tape's center further than this from PARK_CENTER_X: line up again
+PARK_RETRIES = 2           # times the robot lines up again before it gives up (PARK7)
+PARK_SHIFT_PER_X = 2.0     # seconds of driving along the lane per unit of the lot's offset (0.1 is about 4 cm)
+PARK_SHIFT_MAX = 2.0       # seconds one shift may take
+TURN_BACK_SPEED = 0.35     # wheel speed of the turns onto the lane (leaving, lining up again): at 0.28-0.33 the turn
+                           # stalled after about 20 degrees (run park_cycle1, PARK7)
 PARK_SPEED = 0.30          # driving into the lot, slowly (the robot does not move below about 0.27)
 PARK_KP = 0.10             # steering per unit of the lot tape's center x (from PARK_CENTER_X) while driving in
 PARK_CENTER_X = -0.03      # the lot tape's center x with the robot parked perfectly (placed by the user, PARK5)

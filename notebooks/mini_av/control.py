@@ -123,16 +123,22 @@ class Controller(object):
             return -config.BRAKE[0], -config.BRAKE[0]
         return 0.0, 0.0
 
-    def park(self, phase, side, elapsed, lot_x, nudge=0):
+    def park(self, phase, side, elapsed, lot_x, nudge=0, shift=0.0):
         """Returns (left, right) in PARKING after the pass (decision.PARK_PHASES): brake = reverse pulse, then off;
         turn = in place toward the lot's side; align = a short turn in place (nudge -1 left, +1 right) or standing
-        still (0); enter = slowly forward, steered to the lot tape's center lot_x"""
+        still (0); turn_back = in place back along the lane; shift = straight forward (shift > 0) or backward; enter = slowly forward, steered to the lot tape's center lot_x"""
         if phase == 'turn':
             spin = (-1.0 if side == 'left' else 1.0) * turn_speed(elapsed)
             return spin, -spin
         if phase == 'align':
             spin = nudge * config.PARK_NUDGE[0]
             return spin, -spin
+        if phase == 'turn_back':  # away from the lot's side, back along the lane
+            spin = (1.0 if side == 'left' else -1.0) * config.TURN_BACK_SPEED
+            return spin, -spin
+        if phase == 'shift':
+            speed = config.PARK_SPEED if shift > 0 else -config.PARK_SPEED
+            return speed, speed
         if phase == 'enter':
             self.steering = 0.0 if lot_x is None else config.PARK_KP * (lot_x - config.PARK_CENTER_X)
             self.speed = config.PARK_SPEED
@@ -144,7 +150,7 @@ class Controller(object):
         toward the driving direction (clockwise: right)"""
         if phase == 'back':
             return -config.LEAVE_SPEED, -config.LEAVE_SPEED
-        spin = (1.0 if direction == 'cw' else -1.0) * turn_speed(elapsed)
+        spin = (1.0 if direction == 'cw' else -1.0) * config.TURN_BACK_SPEED
         return spin, -spin
 
     def recover(self, side):
