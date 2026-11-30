@@ -1,12 +1,31 @@
-# Handover (2026-11-29)
+# Handover (2026-11-30)
 
 For the next Claude session. Read this, then `CLAUDE.md` (6.1b where what is, 6.1c the cockpit is the entry point),
-`DECISIONS.md` (newest: COCK1-2, SPEED1-2, ARC2-14, AVOID5, PASS3, RECOV3, SIT4, STEER3 undone), `PLAN.md` section 6 (S1i,
-S1j), `notebooks/mini_av/STATE_MACHINE.md`.
+`DECISIONS.md` (newest: PARK1-PARK12, STEER4, ARC15), `PLAN.md` (M5), `notebooks/mini_av/STATE_MACHINE.md`.
 
 **The team wants fast progress and simple solutions. Do not start the next step without the user's go.**
 
-## Start here (2026-11-29)
+## Start here (2026-11-30, parking)
+
+- Parking (M5) is built and partly tuned on the track, all on `master`:
+  - Perception: `park_mask.py` (yellow tape by its color against the floor around it) gates the park model
+    (`models/park*.pth`, labels `tools/park_label.py` -> `park_labels.csv`; held out: 0 false lots, 83 of 86 found).
+  - Cockpit: "Park at next lot" (arms parking, also while driving; cleared at the run's end), "Leave lot clockwise /
+    anticlockwise" (a drive run that starts parked), rows for the lot, its tape orange in the overlay.
+  - `PARKING`: pass (`PARK_PASS` by side), turn, square up (one-wheel nudges), line up again if the lot's middle is
+    off (turn back, shift, turn), drive in on the lot's center line, stop at the top of the P. `LEAVE_PARKING`: back
+    out steered on the lot tape, turn onto the lane.
+- Track results: `park_cycle2` (clockwise: leave, lap, park) parked about 1 cm from the user's perfect pose. The
+  user then asked for more: the stop beside the lot, the turn, the park and the back-out should be perfect every time.
+  `PARK11`/`PARK12` (center-line line-up and drive in, back out to row 0.70) are **not driven yet**: the battery was
+  at 11.41 V. Next: charge, then cycles both ways from the lot (`curl -X POST -d '{"armed": true}' .../park`, then
+  `/start` with `"start": "lot_cw"` or `"lot_ccw"`), measure with `lot_middle` in `steps.csv`, and ask the user to
+  rate each park.
+- Offline: `python3 -B /home/jetbot/usb/logs/session_tools_2026-11-30/park_check.py notebooks/mini_av` (parking
+  phases on made-up percepts) and `usb/logs/test_avoid.py` (157 checks). `watch.py` there prints a run's states.
+- Calibration photos of the perfect pose: `usb/images/park_calibration/`.
+
+## Start notes of 2026-11-29 (swerve and wobble, done)
 
 - Everything is committed and pushed on `master`; no other branches of ours, no worktrees. The skill
   `presentation-html` was removed by the user (`.claude/SKILLS.md`).
