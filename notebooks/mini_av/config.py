@@ -123,13 +123,10 @@ PARK_VISIBLE_THRESHOLD = 0.5  # park model probability above which the yellow ta
 PARK_NEAR_ROW = 0.55       # the lot's lowest tape row (mask) from which it is near: the pass beside it starts (the
                            # near corner reaches about 0.57-0.72 before it leaves the image at the side)
 PARK_FRAMES = 2            # steps in a row with the lot near before the pass starts
-PARK_PASS = {'left': 1.5, 'right': 0.45}  # seconds of lane following at SPEED_SHARP from there until the robot is
-                           # beside the lot, by the lot's side. Left (clockwise): 1.6 drove too far (user, run park_in1,
-                           # lot x -0.10 after squaring up; PARK5), 1.45 lot x 0.03 (park_cycle2): both runs give 1.55
-                           # from the trigger to the right place (PARK11), park_cycle6 with 1.55 was early: 1.5 (PARK12).
-                           # Right (anticlockwise):
-                           # 1.45 drove too far twice (lot x 0.80, 0.84): the pale lot in the window glare is seen
-                           # later; about 1.15 s per unit of x (PARK8); 0.55 was 0.18 past in park_cycle10_ccw (PARK16)
+PARK_PASS = {'left': 1.5, 'right': 0.7}  # seconds of lane following at SPEED_SHARP from there until the robot is
+                           # beside the lot, by the lot's side (PARK5, PARK8, PARK11, PARK12, PARK19): clockwise 1.5
+                           # centered (park_cycle14); anticlockwise 1.45 too far (+0.84), 0.55 early (-0.18), 0.45 early
+                           # (-0.30): 0.7
 PARK_TURN_MAX = 2.5        # seconds the turn toward the lot may take (it ends when the lane edge ahead looks horizontal)
 PARK_TURN_EARLY = 20.0     # the turn to the lot ends this many degrees before the lane edge ahead is horizontal: it
                            # rolls on 14 (left) to 19 (right) degrees (park_cycle7_ccw, PARK14)
@@ -151,8 +148,8 @@ PARK_OFF = 0.12           # squared up, the lot's middle further than this from 
                            # when centered, so park_cycle6 lined up twice too often and gave up (PARK12). Each
                            # line-up scatters it by about 0.05, so 0.08 went back and forth (park_cycle12, PARK17)
 PARK_RETRIES = 2           # times the robot lines up again before it gives up (PARK7)
-PARK_SHIFT_PER_X = 1.15    # seconds of driving along the lane per unit of the lot's offset (0.15 s of pass moved the
-                           # lot 0.13 in x; 2.0 backed up 27 cm too far, park_cycle3_ccw; PARK8)
+PARK_SHIFT_PER_X = 0.8     # seconds of driving along the lane per unit of the lot's offset: a shift moves it about
+                           # 1.25 per second (park_cycle16_ccw: 0.345 s took -0.30 to +0.14; PARK8, PARK19)
 PARK_SHIFT_MAX = 2.0       # seconds one shift may take
 TURN_BACK_SPEED = 0.35     # wheel speed of the turns onto the lane (leaving, lining up again): at 0.28-0.33 the turn
                            # stalled after about 20 degrees (run park_cycle1, PARK7)
