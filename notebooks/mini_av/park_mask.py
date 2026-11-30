@@ -50,9 +50,11 @@ def draw(picture, bgr):
 
 
 def find_lot(bgr):
-    """Returns (center x -1..1, lowest row 0..1, pixels) of the yellow tape on the floor, or None if there is none"""
+    """Returns (center x -1..1, lowest row 0..1, pixels, highest row 0..1) of the yellow tape on the floor, or None if
+    there is none. Facing the lot, the highest row is the top of the P beyond its end line: it comes down as the
+    robot drives in (PARK3)"""
     ys, xs = np.nonzero(lot_pixels(bgr))
     if len(xs) == 0:
         return None
     height, width = bgr.shape[:2]
-    return xs.mean() / (width / 2.0) - 1.0, ys.max() / float(height), int(len(xs))
+    return xs.mean() / (width / 2.0) - 1.0, ys.max() / float(height), int(len(xs)), ys.min() / float(height)

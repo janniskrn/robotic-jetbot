@@ -28,7 +28,7 @@ FOLLOWING = (ROAD_FOLLOWING, SLOW_DOWN)  # the states that follow the lane with 
 AVOID_PHASES = ('brake', 'turn_out', 'arc', 'turn_in')  # the swerve (AVOID3), in this order
 TURN_BACK = 'turn_back'  # extra phase: turn_in went past the lane, turn the other way (TURN1)
 STOP_PHASES = ('brake', 'back', 'wait')  # standing in front of a cup: back up once if it is too close
-PARK_PHASES = ('pass', 'brake')  # lane following on until beside the lot, then stand still (PARK1)
+PARK_PHASES = ('pass', 'brake', 'turn', 'enter')  # on until beside the lot, stand, turn to it, drive in (PARK1, PARK3)
 PHASE_LIMITS = {'brake': config.AVOID_BRAKE, 'turn_out': config.TURN_OUT_MAX, 'arc': config.ARC_MAX,
                 'turn_in': config.TURN_IN_MAX, TURN_BACK: config.TURN_BACK_MAX}  # seconds before the lane counts as lost
 
@@ -166,6 +166,8 @@ class Decision(object):
         self.park_phase = PARK_PHASES[0]
         self.near_frames = 0      # steps in a row with the lot near (armed)
         self.halt_reason = None   # why PARKING ended the run
+        self.park_side = 'left'   # where the lot is: the side the robot turns to
+        self.lot_seen_at = None   # last time the lot's tape was in view while driving in
         self.line_recovery = line_recovery
         self.stop_only = stop_only
         self.fixed_side = pass_side
@@ -225,7 +227,7 @@ class Decision(object):
         if state == ROAD_RECOVERY:
             self.recover_seen_at = None
         if state == PARKING:
-            self.park_phase, self.phase_since = PARK_PHASES[0], now
+            self.park_phase, self.phase_since, self.edge_angle = PARK_PHASES[0], now, None
 
     def short_gap(self, now):
         """True if ROAD_RECOVERY saw the lane within LANE_LOST_TIMEOUT: a flicker, held into the curve like in
@@ -269,6 +271,7 @@ class Decision(object):
         self.near_frames = count(self.near_frames, armed and lot_near(percept))
         if self.near_frames >= config.PARK_FRAMES:
             self.near_frames = 0
+            self.park_side = 'left' if percept['lot'][0] < 0 else 'right'
             self.enter(PARKING, now)
             return
         p_sharp, near = percept['curve_probs'][2], cup_near(percept) or (armed and lot_seen(percept))
@@ -331,23 +334,50 @@ class Decision(object):
     # --- PARKING ---
 
     def update_parking(self, percept, now):
-        """pass: lane following on for PARK_PASS, the lot slides past at the side; brake: stand still, then the run
-        ends beside the lot. Disarmed in the pass: drive on. A cup close ahead: stop, never swerve at the lot"""
-        if not self.armed():
+        """pass: lane following on for PARK_PASS, the lot slides past at the side; brake: stand still; turn: in place
+        toward the lot until the lane edge ahead looks horizontal (about 90 degrees, as the swerve's turn out); enter:
+        slowly forward, steered to the lot tape's center, until the top of the P comes down to PARK_STOP_TOP (PARK3).
+        Disarmed in the pass: drive on. A cup close ahead in the pass: stop, never swerve at the lot"""
+        if self.park_phase == 'pass' and not self.armed():
             self.enter(ROAD_FOLLOWING, now)
             return
-        elapsed = now - self.phase_since
-        if self.park_phase == 'pass':
+        elapsed, phase = now - self.phase_since, self.park_phase
+        if phase == 'pass':
             if cup_close(percept, config.AVOID_CM):
-                self.halt_reason = 'a cup in the way of parking'
-                self.enter(HALT, now)
+                self.park_halt('a cup in the way of parking', now)
                 return
             self.watch_lane(percept, now)
             if self.state == PARKING and elapsed >= config.PARK_PASS:
-                self.park_phase, self.phase_since = 'brake', now
-        elif elapsed >= config.AVOID_BRAKE:
-            self.halt_reason = 'at the parking lot'
-            self.enter(HALT, now)
+                self.next_park_phase(now)
+        elif phase == 'brake':
+            if elapsed >= config.AVOID_BRAKE:
+                self.next_park_phase(now)
+        elif phase == 'turn':
+            toward = -1 if self.park_side == 'left' else 1
+            angle = percept['tape_angle']
+            if reached_horizontal(angle, toward, config.TURN_EARLY) or edge_left_view(self.edge_angle, angle, toward):
+                self.lot_seen_at = now
+                self.next_park_phase(now)
+            elif elapsed >= config.PARK_TURN_MAX:
+                self.park_halt('parking: the turn did not find the lane edge', now)
+            self.edge_angle = angle
+        else:  # enter
+            lot = percept['lot']
+            if lot is not None:
+                self.lot_seen_at = now
+            if lot is not None and lot[3] >= config.PARK_STOP_TOP:
+                self.park_halt('parked', now)
+            elif now - self.lot_seen_at >= config.PARK_LOST:
+                self.park_halt('parking: lost the lot while driving in', now)
+            elif elapsed >= config.PARK_ENTER_MAX:
+                self.park_halt('parking: the P did not come near', now)
+
+    def next_park_phase(self, now):
+        self.park_phase, self.phase_since = PARK_PHASES[PARK_PHASES.index(self.park_phase) + 1], now
+
+    def park_halt(self, reason, now):
+        self.halt_reason = reason
+        self.enter(HALT, now)
 
     # --- ROAD_RECOVERY ---
 

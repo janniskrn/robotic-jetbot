@@ -123,6 +123,18 @@ class Controller(object):
             return -config.BRAKE[0], -config.BRAKE[0]
         return 0.0, 0.0
 
+    def park(self, phase, side, elapsed, lot_x):
+        """Returns (left, right) in PARKING after the pass (decision.PARK_PHASES): brake = reverse pulse, then off;
+        turn = in place toward the lot's side; enter = slowly forward, steered to the lot tape's center lot_x"""
+        if phase == 'turn':
+            spin = (-1.0 if side == 'left' else 1.0) * turn_speed(elapsed)
+            return spin, -spin
+        if phase == 'enter':
+            self.steering = config.PARK_KP * (lot_x or 0.0)
+            self.speed = config.PARK_SPEED
+            return self.wheels()
+        return self.stop('brake', elapsed)
+
     def recover(self, side):
         """Returns (left, right) while the lane is not seen in ROAD_RECOVERY: slowly forward, gently away from the
         pass side"""

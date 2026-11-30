@@ -79,8 +79,10 @@ def wheel_command(state, percept, decision, controller, dt, now):
         return controller.recover(decision.pass_side())
     if state == STOP:  # brake, back up if too close, wait
         return controller.stop(decision.stop_phase, now - decision.phase_since)
-    if state == PARKING:  # brake beside the lot
-        return controller.stop('brake', now - decision.phase_since)
+    if state == PARKING:  # brake beside the lot, turn to it, drive in
+        lot = percept['lot']
+        return controller.park(decision.park_phase, decision.park_side, now - decision.phase_since,
+                               lot[0] if lot else None)
     return None
 
 
