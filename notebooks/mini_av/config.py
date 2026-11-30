@@ -152,6 +152,8 @@ PARK_LOST = 0.5            # seconds without the lot's tape in view while drivin
 # Leaving the lot (PARK6): the run starts parked, backs out into the lane and turns the chosen way
 PARK_INSIDE_ROW = 0.8      # standing in the lot, its tape reaches this row (parked perfectly: the P to 0.85, the corners 0.99)
 LEAVE_SPEED = 0.30         # backwards, slowly
+LEAVE_KP = 0.15            # backing out: steering per unit of the lot tape's x away from where it was at the start;
+                           # open loop the robot yawed, the lot moving 0.17-0.30 in x (user: not straight; PARK9)
 LEAVE_LANE_ROW = 0.67      # backing out, the lane's near line (now ahead) up to this row: the robot is in the lane's
                            # middle (0.66 when squared up before driving in, run park_in1)
 LEAVE_BACK_MAX = 4.0       # seconds backing out may take (2.0 from a straight pose; 3.0 was too short from a pose 22 degrees off, park_cycle4_ccw)

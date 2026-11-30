@@ -186,6 +186,8 @@ class Decision(object):
         self.shift = 0.0          # seconds to drive along the lane: + forward, - backward
         self.leave_phase = LEAVE_PHASES[0]
         self.line_under = False   # backing out: the lane's near line has come into view at the bottom
+        self.back_x = None        # backing out: the lot tape's x at the start, kept to back out straight (PARK9)
+        self.back_error = 0.0     # how far the lot tape's x is from back_x now (+ right: the robot yawed left)
         self.line_recovery = line_recovery
         self.stop_only = stop_only
         self.fixed_side = pass_side
@@ -436,6 +438,7 @@ class Decision(object):
         """Called by drive.py at the start of a run in the lot: direction 'cw' or 'ccw' is the way round the lap"""
         self.direction = direction
         self.leave_phase, self.line_under = LEAVE_PHASES[0], False
+        self.back_x, self.back_error = None, 0.0
         self.enter(LEAVE_PARKING, now)
         self.phase_since = now
 
@@ -445,6 +448,10 @@ class Decision(object):
         right, the lot is on the left of the lap) until the lane is found along it, then ROAD_RECOVERY centers it"""
         elapsed, row = now - self.phase_since, percept['tape_row']
         if self.leave_phase == 'back':
+            lot = percept['lot']
+            if lot is not None:
+                self.back_x = lot[0] if self.back_x is None else self.back_x
+                self.back_error = lot[0] - self.back_x
             self.line_under = self.line_under or row >= config.TAPE_PAST_ROW
             if self.line_under and 0 < row <= config.LEAVE_LANE_ROW:
                 self.leave_phase, self.phase_since = 'turn', now
