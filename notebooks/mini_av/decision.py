@@ -461,7 +461,7 @@ class Decision(object):
         """back: straight backwards until the lane's near line, which comes into view at the bottom, is up at
         LEAVE_LANE_ROW (the robot stands in the lane's middle); align: square up to that line as before driving in
         (crossing the tape turned the robot 7-16 degrees, PARK15); turn: in place toward the driving direction
-        (clockwise: right, the lot is on the left of the lap) until the lane is found along it, then ROAD_RECOVERY"""
+        (clockwise: right, the lot is on the left of the lap) until the lane is found along it, then ROAD_FOLLOWING"""
         elapsed, row = now - self.phase_since, percept['tape_row']
         if self.leave_phase == 'back':
             lot = percept['lot']
@@ -478,8 +478,10 @@ class Decision(object):
             if self.square_up(percept['tape_angle'], elapsed, now):
                 self.leave_phase, self.phase_since = 'turn', now
         elif elapsed >= config.LEAVE_TURN_MIN and lane_found(percept, config.TURN_IN_CENTERED):
-            self.centered_frames = 0
-            self.enter(ROAD_RECOVERY, now)
+            # lane following centers the robot; ROAD_RECOVERY turned away from the pass side without the lane in view
+            # and took the lane the other way round (park_cycle15_ccw, PARK18)
+            self.lost_since = None
+            self.enter(ROAD_FOLLOWING, now)
         elif elapsed >= config.LEAVE_TURN_MAX:
             self.lane_gone(now)
 

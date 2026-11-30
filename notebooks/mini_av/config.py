@@ -176,5 +176,6 @@ LEAVE_LANE_ROW = 0.70      # backing out, the lane's near line (now ahead) up to
                            # middle (0.66 when squared up before driving in, run park_in1; 0.67 backed out about 10 %
                            # too far: user, PARK11)
 LEAVE_BACK_MAX = 4.0       # seconds backing out may take (2.0 from a straight pose; 3.0 was too short from a pose 22 degrees off, park_cycle4_ccw)
-LEAVE_TURN_MIN = 0.4       # seconds of the turn before the lane counts (at the start it runs across the view)
+LEAVE_TURN_MIN = 0.6       # seconds of a turn onto the lane before the lane counts: 90 degrees at TURN_BACK_SPEED take
+                           # about 0.75 s; 0.4 let it end at about 50 degrees (park_cycle15_ccw, PARK18)
 LEAVE_TURN_MAX = 3.0       # seconds the turn onto the lane may take
