@@ -123,11 +123,15 @@ class Controller(object):
             return -config.BRAKE[0], -config.BRAKE[0]
         return 0.0, 0.0
 
-    def park(self, phase, side, elapsed, lot_x):
+    def park(self, phase, side, elapsed, lot_x, nudge=0):
         """Returns (left, right) in PARKING after the pass (decision.PARK_PHASES): brake = reverse pulse, then off;
-        turn = in place toward the lot's side; enter = slowly forward, steered to the lot tape's center lot_x"""
+        turn = in place toward the lot's side; align = a short turn in place (nudge -1 left, +1 right) or standing
+        still (0); enter = slowly forward, steered to the lot tape's center lot_x"""
         if phase == 'turn':
             spin = (-1.0 if side == 'left' else 1.0) * turn_speed(elapsed)
+            return spin, -spin
+        if phase == 'align':
+            spin = nudge * config.PARK_NUDGE[0]
             return spin, -spin
         if phase == 'enter':
             self.steering = config.PARK_KP * (lot_x or 0.0)

@@ -28,7 +28,8 @@ FOLLOWING = (ROAD_FOLLOWING, SLOW_DOWN)  # the states that follow the lane with 
 AVOID_PHASES = ('brake', 'turn_out', 'arc', 'turn_in')  # the swerve (AVOID3), in this order
 TURN_BACK = 'turn_back'  # extra phase: turn_in went past the lane, turn the other way (TURN1)
 STOP_PHASES = ('brake', 'back', 'wait')  # standing in front of a cup: back up once if it is too close
-PARK_PHASES = ('pass', 'brake', 'turn', 'enter')  # on until beside the lot, stand, turn to it, drive in (PARK1, PARK3)
+PARK_PHASES = ('pass', 'brake', 'turn', 'align', 'enter')  # on until beside the lot, stand, turn to it, square up,
+                                                          # drive in (PARK1, PARK3, PARK4)
 PHASE_LIMITS = {'brake': config.AVOID_BRAKE, 'turn_out': config.TURN_OUT_MAX, 'arc': config.ARC_MAX,
                 'turn_in': config.TURN_IN_MAX, TURN_BACK: config.TURN_BACK_MAX}  # seconds before the lane counts as lost
 
@@ -168,6 +169,8 @@ class Decision(object):
         self.halt_reason = None   # why PARKING ended the run
         self.park_side = 'left'   # where the lot is: the side the robot turns to
         self.lot_seen_at = None   # last time the lot's tape was in view while driving in
+        self.nudge = 0            # squaring up: -1 small turn left, +1 right, 0 standing still to look (PARK4)
+        self.nudge_since = 0.0
         self.line_recovery = line_recovery
         self.stop_only = stop_only
         self.fixed_side = pass_side
@@ -356,11 +359,13 @@ class Decision(object):
             toward = -1 if self.park_side == 'left' else 1
             angle = percept['tape_angle']
             if reached_horizontal(angle, toward, config.TURN_EARLY) or edge_left_view(self.edge_angle, angle, toward):
-                self.lot_seen_at = now
+                self.nudge, self.nudge_since = 0, now
                 self.next_park_phase(now)
             elif elapsed >= config.PARK_TURN_MAX:
                 self.park_halt('parking: the turn did not find the lane edge', now)
             self.edge_angle = angle
+        elif phase == 'align':
+            self.square_up(percept['tape_angle'], elapsed, now)
         else:  # enter
             lot = percept['lot']
             if lot is not None:
@@ -371,6 +376,19 @@ class Decision(object):
                 self.park_halt('parking: lost the lot while driving in', now)
             elif elapsed >= config.PARK_ENTER_MAX:
                 self.park_halt('parking: the P did not come near', now)
+
+    def square_up(self, angle, elapsed, now):
+        """Small turns in place until the lane edge ahead is within PARK_ALIGN_DEG of horizontal: the robot then
+        stands at a right angle to the lane, facing the lot (PARK4). Each nudge is followed by standing still, so the
+        angle is read without the motion and the camera lag. A tilted edge (angle > 0) needs a turn right"""
+        if self.nudge and now - self.nudge_since >= config.PARK_NUDGE[1]:
+            self.nudge, self.nudge_since = 0, now
+        elif not self.nudge and now - self.nudge_since >= config.PARK_NUDGE_WAIT:
+            if angle is None or abs(angle) <= config.PARK_ALIGN_DEG or elapsed >= config.PARK_ALIGN_MAX:
+                self.lot_seen_at = now
+                self.next_park_phase(now)
+            else:
+                self.nudge, self.nudge_since = (1 if angle > 0 else -1), now
 
     def next_park_phase(self, now):
         self.park_phase, self.phase_since = PARK_PHASES[PARK_PHASES.index(self.park_phase) + 1], now

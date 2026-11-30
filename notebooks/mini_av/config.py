@@ -125,6 +125,11 @@ PARK_NEAR_ROW = 0.55       # the lot's lowest tape row (mask) from which it is n
 PARK_FRAMES = 2            # steps in a row with the lot near before the pass starts
 PARK_PASS = 1.6            # seconds of lane following at SPEED_SHARP from there until the robot is beside the lot
 PARK_TURN_MAX = 2.5        # seconds the turn toward the lot may take (it ends when the lane edge ahead looks horizontal)
+PARK_ALIGN_DEG = 1.5       # the lane edge ahead within this many degrees of horizontal: square to the lot (PARK4)
+PARK_NUDGE = (0.35, 0.08)  # wheel speed and seconds of one small turn in place while squaring up (the turn overshoots
+                           # about 14 degrees: it ends at -10.7 and the robot rolls on to +3.4, turn test 04-53-10)
+PARK_NUDGE_WAIT = 0.35     # seconds standing still before the angle is read again (camera lag about 0.15 s)
+PARK_ALIGN_MAX = 3.0       # seconds the squaring up may take; then the robot drives in as it stands
 PARK_SPEED = 0.30          # driving into the lot, slowly (the robot does not move below about 0.27)
 PARK_KP = 0.10             # steering per unit of the lot tape's center x while driving in
 PARK_STOP_TOP = 0.55       # the lot tape's highest row (the top of the P) from which the robot stands in the lot (PARK3)
