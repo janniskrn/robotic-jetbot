@@ -86,7 +86,8 @@ ARC_STOP_CM = 16.0         # a band this close in the middle of the image during
 ARC_STOP_X = 0.5           # |band x| below which that band counts as in the middle
 ARC_TURN_MIN = 2.5         # seconds of curving before the curve may end: about 90 degrees (ARC1, ARC6; an estimate,
                            # measure with the motion test `arc`)
-ARC_MIN = 1.0              # seconds of curve before tape under the nose counts (at the start it is the old lane)
+ARC_MIN = 1.5              # seconds of curve before tape under the nose counts: before, it is the old lane's border,
+                           # once still under the nose at 1.0 s (ARC10); every real crossing came at 1.7 s or later
 ARC_LANE_MIN = 2.1         # cup in a curve (ARC3, ARC6): seconds of curve before the lane found ends it
 ARC_PAST = 0.5             # straights: seconds straight on after the lane's border was crossed before the turn in at
                            # the latest, when the far border is not seen coming (ARC5, ARC7)
