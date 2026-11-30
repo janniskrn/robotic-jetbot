@@ -195,9 +195,9 @@ class Decision(object):
         self.nudge_angle = None   # the angle when the last nudge started
         self.leave_phase = LEAVE_PHASES[0]
         self.line_under = False   # backing out: the lane's near line has come into view at the bottom
+        self.leave_slow = False   # the turn onto the lane: a first trace of the lane, turn slowly (PARK27)
         self.back_error = 0.0     # backing out: the lane line's angle, 0 until it is in view (+: turn right, PARK23)
         self.heading = 0.0        # driving in: the lane line's angle, 0 once it is out of view (+: turn right, PARK24)
-        self.turn_slow = False    # the turn to the lot is near horizontal: the slow one-wheel pivot (PARK25)
         self.line_recovery = line_recovery
         self.stop_only = stop_only
         self.fixed_side = pass_side
@@ -257,7 +257,7 @@ class Decision(object):
         if state == ROAD_RECOVERY:
             self.recover_seen_at = None
         if state == PARKING:
-            self.park_phase, self.phase_since, self.edge_angle, self.turn_slow = PARK_PHASES[0], now, None, False
+            self.park_phase, self.phase_since, self.edge_angle = PARK_PHASES[0], now, None
 
     def short_gap(self, now):
         """True if ROAD_RECOVERY saw the lane within LANE_LOST_TIMEOUT: a flicker, held into the curve like in
@@ -367,8 +367,8 @@ class Decision(object):
 
     def update_parking(self, percept, now):
         """pass: lane following on for PARK_PASS, the lot slides past at the side; brake: stand still; turn: one move
-        toward the lot, in place and the last PARK_TURN_SLOW degrees as a pivot, until the lane edge ahead is
-        PARK_TURN_EARLY before horizontal (PARK25); align: nudges only if still more than PARK_ALIGN_DEG off; enter:
+        in place toward the lot at a steady speed until the lane edge ahead is PARK_TURN_EARLY before horizontal
+        (PARK26); align: nudges only if still more than PARK_ALIGN_DEG off; enter:
         slowly forward holding the heading, until the top of the P comes down to PARK_STOP_TOP (PARK3, PARK24, PARK26).
         Disarmed in the pass: drive on. A cup close ahead in the pass: stop, never swerve at the lot"""
         if self.park_phase == 'pass' and not self.armed():
@@ -390,8 +390,6 @@ class Decision(object):
         elif phase == 'turn':
             toward = -1 if self.park_side == 'left' else 1
             angle = percept['tape_angle']
-            if angle is not None and 0 <= toward * angle <= config.PARK_TURN_SLOW:
-                self.turn_slow = True  # near horizontal: the slow pivot (PARK25)
             if reached_horizontal(angle, toward, config.PARK_TURN_EARLY) or edge_left_view(self.edge_angle, angle, toward):
                 self.start_square_up(now)
                 self.next_park_phase(now)
@@ -439,7 +437,7 @@ class Decision(object):
     def leave_lot(self, direction, now):
         """Called by drive.py at the start of a run in the lot: direction 'cw' or 'ccw' is the way round the lap"""
         self.direction = direction
-        self.leave_phase, self.line_under = LEAVE_PHASES[0], False
+        self.leave_phase, self.line_under, self.leave_slow = LEAVE_PHASES[0], False, False
         self.back_error = 0.0
         self.enter(LEAVE_PARKING, now)
         self.phase_since = now
@@ -463,14 +461,18 @@ class Decision(object):
             if self.square_up(percept['tape_angle'], elapsed, now):
                 self.leave_phase, self.phase_since = 'turn', now
         elif self.leave_phase == 'turn':
+            self.leave_slow = self.leave_slow or percept['lane_visible'] >= config.LEAVE_SLOW_HINT  # (PARK27)
             if elapsed >= config.LEAVE_TURN_MIN and percept['lane_visible'] >= config.LEAVE_LANE_HINT:
                 self.leave_phase, self.phase_since = 'square', now
                 self.start_square_up(now)
             elif elapsed >= config.LEAVE_TURN_MAX:
                 self.lane_gone(now)
-        else:  # square: lane_x as an angle; without the lane in view the turn rolled past it: back (PARK22)
-            back = -10.0 if self.direction == 'cw' else 10.0
-            error = config.LEAVE_X_DEG * percept['lane_x'] if sees_lane(percept) else back
+        else:  # square: lane_x as an angle; without the lane: short of it while the near line is still ahead, else past
+            onward = 10.0 if self.direction == 'cw' else -10.0  # (PARK22, PARK27)
+            if sees_lane(percept):
+                error = config.LEAVE_X_DEG * percept['lane_x']
+            else:
+                error = onward if line_angle(percept) is not None else -onward
             if self.square_up(error, elapsed, now) and lane_found(percept, config.LEAVE_ALIGN_X):
                 # ROAD_RECOVERY turned away from the pass side without the lane and took it the other way round (PARK18)
                 self.lost_since = None

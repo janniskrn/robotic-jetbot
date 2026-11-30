@@ -126,17 +126,13 @@ PARK_VISIBLE_THRESHOLD = 0.5  # park model probability above which the yellow ta
 PARK_NEAR_ROW = 0.55       # the lot's lowest tape row (mask) from which it is near: the pass beside it starts (the
                            # near corner reaches about 0.57-0.72 before it leaves the image at the side)
 PARK_FRAMES = 2            # steps in a row with the lot near before the pass starts
-PARK_PASS = {'left': 1.5, 'right': 0.7}  # seconds of lane following at SPEED_SHARP from there until the robot is
-                           # beside the lot, by the lot's side (PARK5, PARK8, PARK11, PARK12, PARK19): clockwise 1.5
-                           # centered (park_cycle14); anticlockwise 1.45 too far (+0.84), 0.55 early (-0.18), 0.45 early
-                           # (-0.30): 0.7
+PARK_PASS = {'left': 1.55, 'right': 0.7}  # seconds of lane following at SPEED_SHARP from there until the robot is
+                           # beside the lot, by the lot's side (PARK5, PARK8, PARK11, PARK12, PARK19, PARK26)
 PARK_TURN_MAX = 2.5        # seconds the turn toward the lot may take (it ends when the lane edge ahead looks horizontal)
-PARK_TURN_SLOW = 30.0      # the turn to the lot goes on as a one-wheel pivot (about half the turn rate) once the lane
-                           # edge ahead is this close to horizontal, and ends PARK_TURN_EARLY before it: one smooth move
-                           # (user: "clean and in one move"; PARK25). In place at full rate it rolled on 11-14 degrees
-                           # and ended between -15 and +8 (PARK14); a turn-rate prediction was too noisy
-PARK_TURN_EARLY = 6.0      # degrees before horizontal at which the pivot ends (it rolls on a few degrees)
-PARK_PIVOT_SPEED = 0.36    # the outer wheel's speed in the pivot, the inner wheel stands
+PARK_TURN_SPEED = 0.30     # the turn to the lot: one move in place at a steady speed after the kick, so it rolls on
+                           # the same each time (the ramp of turn_speed changed the rate 85-120 degrees per second; a
+                           # one-wheel pivot rolled on 16 degrees: the standing wheel coasts; PARK25, PARK26)
+PARK_TURN_EARLY = 14.0     # degrees before horizontal at which the turn ends: it rolls on 11-14 (PARK14, PARK26)
 PARK_ALIGN_DEG = 5.0       # the lane edge ahead further off than this: square up with nudges (PARK4); below it the
                            # heading hold while driving in (PARK_KA) takes out the rest in one move (PARK25)
 PARK_FINE_DEG = 5.0        # further off than this a nudge uses both wheels (about 5 degrees), closer one wheel (about 1)
@@ -168,7 +164,7 @@ LEAVE_LINE_ROW = 0.95      # the lane line counts once its lowest tape is above 
                            # jumped between +38 and -53 degrees)
 LEAVE_LINE_ANGLE = 45.0    # angles this steep or steeper are not the lane line
 LEAVE_TURN_LIMIT = 0.06    # largest steering while backing out
-LEAVE_LANE_ROW = 0.92      # backing out, the lane's near line (now ahead) up to this row: stop, with a brake pulse
+LEAVE_LANE_ROW = 0.95      # backing out, the lane's near line (now ahead) up to this row: stop, with a brake pulse
                            # (user each time: too far backwards; PARK11, PARK21, PARK24, PARK26)
 LEAVE_BACK_MAX = 4.0       # seconds backing out may take (2.0 from a straight pose; 3.0 was too short from a pose 22 degrees off, park_cycle4_ccw)
 LEAVE_TURN_MIN = 0.3       # leaving: seconds of the fast turn before the lane model counts (facing out it sees no lane)
@@ -178,6 +174,8 @@ LEAVE_X_DEG = 40.0         # leaving, squaring up to the lane: lane_x as degrees
 LEAVE_ALIGN_X = 0.3        # |lane_x| (lane aligned) from which lane following takes over and steers on smoothly
                            # instead of nudges (PARK25)
 LEAVE_SQUARE_MAX = 3.0     # seconds squaring along the lane may take; then lane following steers on (PARK23)
+LEAVE_SLOW_HINT = 0.05     # lane model value from which the turn onto the lane goes on at TURN_SPEED: it rolled on past
+                           # the lane by 5-13 degrees at TURN_BACK_SPEED (user: about 100 instead of 90; PARK27)
 LEAVE_LANE_HINT = 0.15     # lane model value that ends the fast turn: it rolls on about 0.15 s past the stop; at 0.54
                            # it ended past the lane (park_cycle20, PARK22)
 LEAVE_TURN_MAX = 3.0       # seconds the turn onto the lane may take

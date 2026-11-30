@@ -123,15 +123,14 @@ class Controller(object):
             return -config.BRAKE[0], -config.BRAKE[0]
         return 0.0, 0.0
 
-    def park(self, phase, side, elapsed, heading=0.0, nudge=0, slow=False):
+    def park(self, phase, side, elapsed, heading=0.0, nudge=0):
         """Returns (left, right) in PARKING after the pass (decision.PARK_PHASES): brake = reverse pulse, then off;
-        turn = in place toward the lot's side, slow: as a pivot on the inner wheel; align = a short turn (nudge
+        turn = in place toward the lot's side at PARK_TURN_SPEED after the kick; align = a short turn (nudge
         -1/-2 left, +1/+2 right) or standing still (0); enter = slowly forward, holding the heading: the lane line's
         angle (> 0: turn right), 0 without it"""
-        if phase == 'turn' and slow:  # the last part as a pivot on the inner wheel: half the rate, a short roll-on
-            return (0.0, config.PARK_PIVOT_SPEED) if side == 'left' else (config.PARK_PIVOT_SPEED, 0.0)
-        if phase == 'turn':
-            spin = (-1.0 if side == 'left' else 1.0) * turn_speed(elapsed)
+        if phase == 'turn':  # steady after the kick: the same roll-on each time (PARK26)
+            speed = config.TURN_KICK[0] if elapsed < config.TURN_KICK[1] else config.PARK_TURN_SPEED
+            spin = (-1.0 if side == 'left' else 1.0) * speed
             return spin, -spin
         if phase == 'align':  # one wheel forward, the other standing: a smaller turn than both wheels (PARK11)
             if abs(nudge) == 2:  # both wheels: in place, about 5 degrees
@@ -144,11 +143,11 @@ class Controller(object):
             return self.wheels()
         return self.stop('brake', elapsed)
 
-    def leave(self, phase, direction, elapsed, back_error=0.0, nudge=0):
+    def leave(self, phase, direction, elapsed, back_error=0.0, nudge=0, slow=False):
         """Returns (left, right) leaving the lot (decision.LEAVE_PHASES): back = straight backwards with the motor trim,
         steered on the lane line's angle back_error once it is in view (> 0: turn right, the left wheel backs slower);
         align, square = the nudges of squaring up before parking; turn = in place toward the driving direction
-        (clockwise: right)"""
+        (clockwise: right), slow near the lane"""
         if phase == 'back':
             turn = clamp(config.LEAVE_KA * back_error, -config.LEAVE_TURN_LIMIT, config.LEAVE_TURN_LIMIT)
             # the left motor is stronger (MOTOR_TRIM < 0): backwards it, too, gets the smaller speed
@@ -157,7 +156,7 @@ class Controller(object):
             return config.BRAKE[0], config.BRAKE[0]
         if phase in ('align', 'square'):
             return self.park('align', None, elapsed, 0.0, nudge)
-        spin = (1.0 if direction == 'cw' else -1.0) * config.TURN_BACK_SPEED
+        spin = (1.0 if direction == 'cw' else -1.0) * (config.TURN_SPEED if slow else config.TURN_BACK_SPEED)
         return spin, -spin
 
     def recover(self, side):
