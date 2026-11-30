@@ -138,15 +138,18 @@ PARK_FINE_DEG = 5.0        # further off than this a nudge uses both wheels (abo
 PARK_NUDGE = (0.33, 0.05)  # wheel speed and seconds of one small turn while squaring up, on one wheel (the other
                            # stands): both wheels turned 2-10 degrees per nudge (park_cycle5_ccw), one wheel about half
                            # (the turn overshoots about 14 degrees, turn test 04-53-10; PARK5, PARK11)
+PARK_NUDGE_LONGER = (0.5, 0.03, 0.15)  # a nudge that turned less than 0.5 degrees: the next one 0.03 s longer, up to
+                           # 0.15 s (park_cycle12: stuck at -7.6 degrees for 4 s of 0.05 s nudges, PARK17)
 PARK_NUDGE_WAIT = 0.35     # seconds standing still before the angle is read again (camera lag about 0.15 s)
 PARK_ALIGN_MAX = 5.0       # seconds the squaring up may take (3.0 ran out at 3-8 degrees off, PARK14)
 PARK_MID_PER_DEG = 0.019   # the lot's middle x moves this much per degree of the lane edge's angle: the heading part,
                            # taken out before the offset is judged (-0.27 at -10.9 degrees, -0.11 at -2.7: both -0.06;
                            # park_cycle7_ccw, PARK14)
-PARK_OFF = 0.08           # squared up, the lot's middle further than this from PARK_MID_X (about 3 cm): line up
+PARK_OFF = 0.12           # squared up, the lot's middle further than this from PARK_MID_X (about 4 cm): line up
                            # again (0.2 let the robot drive in up to 8 cm off; user: not clean enough, PARK11). The
                            # P's own target was taken inside the lot (-0.04); squared up in front it reads 0.05
-                           # when centered, so park_cycle6 lined up twice too often and gave up (PARK12)
+                           # when centered, so park_cycle6 lined up twice too often and gave up (PARK12). Each
+                           # line-up scatters it by about 0.05, so 0.08 went back and forth (park_cycle12, PARK17)
 PARK_RETRIES = 2           # times the robot lines up again before it gives up (PARK7)
 PARK_SHIFT_PER_X = 1.15    # seconds of driving along the lane per unit of the lot's offset (0.15 s of pass moved the
                            # lot 0.13 in x; 2.0 backed up 27 cm too far, park_cycle3_ccw; PARK8)

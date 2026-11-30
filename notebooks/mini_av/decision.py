@@ -183,6 +183,8 @@ class Decision(object):
         self.lot_seen_at = None   # last time the lot's tape was in view while driving in
         self.nudge = 0            # squaring up: turn left (-1 one wheel, -2 both), right (+1, +2), 0 standing to look
         self.nudge_since = 0.0
+        self.nudge_time = config.PARK_NUDGE[1]  # seconds of the next nudge: longer while nudges do not move it (PARK17)
+        self.nudge_angle = None   # the angle when the last nudge started
         self.park_tries = 0       # times lined up again in this parking
         self.shift = 0.0          # seconds to drive along the lane: + forward, - backward
         self.leave_phase = LEAVE_PHASES[0]
@@ -382,7 +384,7 @@ class Decision(object):
             toward = -1 if self.park_side == 'left' else 1
             angle = percept['tape_angle']
             if reached_horizontal(angle, toward, config.PARK_TURN_EARLY) or edge_left_view(self.edge_angle, angle, toward):
-                self.nudge, self.nudge_since = 0, now
+                self.start_square_up(now)
                 self.next_park_phase(now)
             elif elapsed >= config.PARK_TURN_MAX:
                 self.park_halt('parking: the turn did not find the lane edge', now)
@@ -409,17 +411,23 @@ class Decision(object):
             elif elapsed >= config.PARK_ENTER_MAX:
                 self.park_halt('parking: the P did not come near', now)
 
+    def start_square_up(self, now):
+        self.nudge, self.nudge_since, self.nudge_time, self.nudge_angle = 0, now, config.PARK_NUDGE[1], None
+
     def square_up(self, angle, elapsed, now):
         """Small turns in place until the lane edge ahead is within PARK_ALIGN_DEG of horizontal: the robot then
         stands at a right angle to the lane, facing the lot (PARK4). Each nudge is followed by standing still, so the
         angle is read without the motion and the camera lag. A tilted edge (angle > 0) needs a turn right"""
-        if self.nudge and now - self.nudge_since >= config.PARK_NUDGE[1]:
+        if self.nudge and now - self.nudge_since >= self.nudge_time:
             self.nudge, self.nudge_since = 0, now
         elif not self.nudge and now - self.nudge_since >= config.PARK_NUDGE_WAIT:
             if angle is None or abs(angle) <= config.PARK_ALIGN_DEG or elapsed >= config.PARK_ALIGN_MAX:
                 return True
             size = 2 if abs(angle) > config.PARK_FINE_DEG else 1  # far off: both wheels, near: one (PARK14)
-            self.nudge, self.nudge_since = (size if angle > 0 else -size), now
+            stuck, step, longest = config.PARK_NUDGE_LONGER
+            moved = self.nudge_angle is None or abs(angle - self.nudge_angle) >= stuck
+            self.nudge_time = config.PARK_NUDGE[1] if moved else min(longest, self.nudge_time + step)
+            self.nudge, self.nudge_since, self.nudge_angle = (size if angle > 0 else -size), now, angle
         return False
 
     def line_up(self, lot, angle, now):
@@ -463,7 +471,7 @@ class Decision(object):
             self.line_under = self.line_under or row >= config.TAPE_PAST_ROW
             if self.line_under and 0 < row <= config.LEAVE_LANE_ROW:
                 self.leave_phase, self.phase_since = 'align', now
-                self.nudge, self.nudge_since = 0, now
+                self.start_square_up(now)
             elif elapsed >= config.LEAVE_BACK_MAX:
                 self.park_halt('leaving: the lane line did not come into view', now)
         elif self.leave_phase == 'align':
