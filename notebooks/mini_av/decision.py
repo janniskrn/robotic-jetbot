@@ -463,8 +463,8 @@ class Decision(object):
         """back: straight backwards until the lane's near line, which comes into view at the bottom, is up at
         LEAVE_LANE_ROW (the robot stands in the lane's middle); align: square up to that line as before driving in
         (crossing the tape turned the robot 7-16 degrees, PARK15); turn: in place toward the driving direction
-        (clockwise: right, the lot is on the left of the lap) until the lane model first sees the lane; square: nudges
-        on lane_x until the robot points along the lane, then ROAD_FOLLOWING (PARK21)"""
+        (clockwise: right, the lot is on the left of the lap) until the lane model first sees a hint of the lane;
+        square: nudges on lane_x until the robot points along the lane, then ROAD_FOLLOWING (PARK21, PARK22)"""
         elapsed, row = now - self.phase_since, percept['tape_row']
         if self.leave_phase == 'back':
             lot = percept['lot']
@@ -485,14 +485,14 @@ class Decision(object):
             if self.square_up(percept['tape_angle'], elapsed, now):
                 self.leave_phase, self.phase_since = 'turn', now
         elif self.leave_phase == 'turn':
-            if elapsed >= config.LEAVE_TURN_MIN and sees_lane(percept):
+            if elapsed >= config.LEAVE_TURN_MIN and percept['lane_visible'] >= config.LEAVE_LANE_HINT:
                 self.leave_phase, self.phase_since = 'square', now
                 self.start_square_up(now)
             elif elapsed >= config.LEAVE_TURN_MAX:
                 self.lane_gone(now)
-        else:  # square: lane_x as an angle; without the lane in view on the way the turn went
-            onward = 10.0 if self.direction == 'cw' else -10.0
-            error = config.LEAVE_X_DEG * percept['lane_x'] if sees_lane(percept) else onward
+        else:  # square: lane_x as an angle; without the lane in view the turn rolled past it: back (PARK22)
+            back = -10.0 if self.direction == 'cw' else 10.0
+            error = config.LEAVE_X_DEG * percept['lane_x'] if sees_lane(percept) else back
             if self.square_up(error, elapsed, now) and lane_found(percept, config.LEAVE_ALIGN_X):
                 # ROAD_RECOVERY turned away from the pass side without the lane and took it the other way round (PARK18)
                 self.lost_since = None

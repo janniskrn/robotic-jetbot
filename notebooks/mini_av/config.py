@@ -183,4 +183,6 @@ LEAVE_X_DEG = 40.0         # leaving, squaring up to the lane: lane_x as degrees
                            # the fast turn stops at the first lane seen, the robot rolls on about 20 degrees, and
                            # stopping at the lane found went past it and lost it (park_cycle17, 19; PARK21)
 LEAVE_ALIGN_X = 0.05       # |lane_x| within which the robot points along the lane
+LEAVE_LANE_HINT = 0.15     # lane model value that ends the fast turn: it rolls on about 0.15 s past the stop; at 0.54
+                           # it ended past the lane (park_cycle20, PARK22)
 LEAVE_TURN_MAX = 3.0       # seconds the turn onto the lane may take
