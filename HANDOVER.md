@@ -1,28 +1,30 @@
-# Handover (2026-11-30)
+# Handover (2026-11-30, evening)
 
 For the next Claude session. Read this, then `CLAUDE.md` (6.1b where what is, 6.1c the cockpit is the entry point),
-`DECISIONS.md` (newest: PARK1-PARK12, STEER4, ARC15), `PLAN.md` (M5), `notebooks/mini_av/STATE_MACHINE.md`.
+`DECISIONS.md` (newest: PARK1-PARK28, STEER4, ARC15), `PLAN.md` (M5), `notebooks/mini_av/STATE_MACHINE.md`.
 
 **The team wants fast progress and simple solutions. Do not start the next step without the user's go.**
 
-## Start here (2026-11-30, parking)
+## Start here (2026-11-30, parking; end of the day)
 
-- Parking (M5) is built and partly tuned on the track, all on `master`:
-  - Perception: `park_mask.py` (yellow tape by its color against the floor around it) gates the park model
-    (`models/park*.pth`, labels `tools/park_label.py` -> `park_labels.csv`; held out: 0 false lots, 83 of 86 found).
-  - Cockpit: "Park at next lot" (arms parking, also while driving; cleared at the run's end), "Leave lot clockwise /
-    anticlockwise" (a drive run that starts parked), rows for the lot, its tape orange in the overlay.
-  - `PARKING`: pass (`PARK_PASS` by side), turn, square up (one-wheel nudges), line up again if the lot's middle is
-    off (turn back, shift, turn), drive in on the lot's center line, stop at the top of the P. `LEAVE_PARKING`: back
-    out steered on the lot tape, turn onto the lane.
-- Track results (2026-11-30 morning, PARK14-PARK23): full cycles without help in both directions,
-  `park_cycle23_ccw` and `park_cycle24` (leave, lap, park, close to the user's perfect pose). User: "parking almost
-  perfect"; leaving was the weak part (too far back, turn not square, lane lost) and is fixed by PARK21-PARK23, driven
-  twice so far. Next: more cycles both ways for the user to rate; the lot detection in evening light (dim: the P
-  pale, the corners missed). Run a cycle: `bash usb/logs/session_tools_2026-11-30/cycle.sh <name> lot_cw|lot_ccw|lane`.
-- Offline: `python3 -B /home/jetbot/usb/logs/session_tools_2026-11-30/park_check.py notebooks/mini_av` (parking
-  phases on made-up percepts) and `usb/logs/test_avoid.py` (157 checks). `watch.py` there prints a run's states.
-- Calibration photos of the perfect pose: `usb/images/park_calibration/`.
+- Everything is on `master` and pushed; no other branches or worktrees.
+- Parking (M5), all from the cockpit: "Park at next lot" (arms parking, also while driving), "Leave lot clockwise /
+  anticlockwise" (a drive run that starts parked). Perception: `park_mask.py` (yellow tape against the floor around it)
+  gates the park model (`PARK1`). States `PARKING` (pass, brake, one turn, small adjustment, enter holding the heading,
+  stop at the top of the P) and `LEAVE_PARKING` (back out with a kick, steered on the lane line, brake pulse, square,
+  turn onto the lane slowing near it, square along it, lane following). Decisions `PARK1`-`PARK28`.
+- Last good full cycles (leave, lap, park) both ways: `park_cycle23_ccw`, `park_cycle24` (user: "parking almost
+  perfect" before the last changes). The user's last notes, built but **not driven yet** (`PARK24`-`PARK28`):
+  wobble (lot detection slowed the loop), parked twisted left, backs out too far, turn onto the lane about 100
+  degrees, parking turn in one move plus a small adjustment, turn point too early.
+- Next, with a charged robot and the room lights on: put it parked in the lot, run
+  `bash /home/jetbot/usb/logs/session_tools_2026-11-30/cycle.sh <name> lot_cw` and `... lot_ccw`, let the user rate
+  each; calibrate `PARK_TURN_EARLY` (14 degrees, steady 0.30 turn), `LEAVE_LANE_ROW` (0.95), `PARK_PASS`.
+- Open: the lot in dim evening light (tape value under `VALUE_MIN` 140: lot lost, 'not in the parking lot');
+  check the wobble on a plain drive run against `2026-11-30_03-09-52` (loop 0.056 s per step).
+- Offline: `python3 -B /home/jetbot/usb/logs/session_tools_2026-11-30/park_check.py notebooks/mini_av` (parking and
+  leaving phases on made-up percepts) and `usb/logs/test_avoid.py` (157 checks). Run summaries: `park_summary.py`,
+  `watch.py` in the same folder. Calibration photos of the perfect pose: `usb/images/park_calibration/`.
 
 ## Start notes of 2026-11-29 (swerve and wobble, done)
 
