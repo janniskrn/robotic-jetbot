@@ -15,12 +15,11 @@ For the next Claude session. Read this, then `CLAUDE.md` (6.1b where what is, 6.
   - `PARKING`: pass (`PARK_PASS` by side), turn, square up (one-wheel nudges), line up again if the lot's middle is
     off (turn back, shift, turn), drive in on the lot's center line, stop at the top of the P. `LEAVE_PARKING`: back
     out steered on the lot tape, turn onto the lane.
-- Track results: `park_cycle2` (clockwise: leave, lap, park) parked about 1 cm from the user's perfect pose. The
-  user then asked for more: the stop beside the lot, the turn, the park and the back-out should be perfect every time.
-  `PARK11`/`PARK12` (center-line line-up and drive in, back out to row 0.70) are **not driven yet**: the battery was
-  at 11.41 V. Next: charge, then cycles both ways from the lot (`curl -X POST -d '{"armed": true}' .../park`, then
-  `/start` with `"start": "lot_cw"` or `"lot_ccw"`), measure with `lot_middle` in `steps.csv`, and ask the user to
-  rate each park.
+- Track results (2026-11-30 morning, PARK14-PARK23): full cycles without help in both directions,
+  `park_cycle23_ccw` and `park_cycle24` (leave, lap, park, close to the user's perfect pose). User: "parking almost
+  perfect"; leaving was the weak part (too far back, turn not square, lane lost) and is fixed by PARK21-PARK23, driven
+  twice so far. Next: more cycles both ways for the user to rate; the lot detection in evening light (dim: the P
+  pale, the corners missed). Run a cycle: `bash usb/logs/session_tools_2026-11-30/cycle.sh <name> lot_cw|lot_ccw|lane`.
 - Offline: `python3 -B /home/jetbot/usb/logs/session_tools_2026-11-30/park_check.py notebooks/mini_av` (parking
   phases on made-up percepts) and `usb/logs/test_avoid.py` (157 checks). `watch.py` there prints a run's states.
 - Calibration photos of the perfect pose: `usb/images/park_calibration/`.
