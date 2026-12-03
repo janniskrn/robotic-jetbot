@@ -26,6 +26,8 @@ FEEDFORWARD_MIN_DIR = 0.2   # |curve_dir| below which the curve's direction is u
 FEEDFORWARD_MAX_INSIDE = 0.10  # lane_x toward the outside of the curve from which no feedforward is added (already inside)
 STEERING_REF_SPEED = 0.32  # speed the gains were tuned at; at higher speeds they shrink by REF/speed
 STEERING_RATE = 2.0     # maximum change of the steering command per second
+WHEEL_MIN = 0.28        # lane following: no wheel below this; lower, a wheel nearly stops and the robot pivots, which
+                        # overshoots and drove the swing (STEER6)
 MOTOR_TRIM = -0.01      # added to the left wheel, subtracted from the right: the robot drifts right
 
 # Speed (D5): speed per curve class, blended by the curve model's probabilities
