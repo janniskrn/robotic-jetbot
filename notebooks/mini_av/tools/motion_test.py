@@ -1,4 +1,5 @@
-"""Motion tests of the swerve's moves on the robot (AVOID3, ARC1), without a cup.
+"""Motion tests of the swerve's moves on the robot, without a cup. Each test is a list of timed phases (turn in
+place, arc, hold) that end on a camera measurement (tape angle, lane found) or a time limit.
 
     python3 tools/motion_test.py turn [repeats]  # on the lane: turn left until the edge looks horizontal, back right
                                                  # until the lane is found
@@ -6,10 +7,10 @@
     python3 tools/motion_test.py arc             # the swerve's curve for ARC_TURN_MIN: measure the angle by hand,
                                                  # it should be about 90 degrees
     python3 tools/motion_test.py u_turn          # on the lane: turn left until the lane is found the other way round
-                                                 # (to drive the lap the other way, PARK1)
+                                                 # (to drive the lap the other way)
 
 Saves every frame with time, phase and measurements to usb/images/datasets/<time>_<test>_test.
-Start it from the cockpit (COCK1); the command line, inside the container from notebooks/mini_av, needs the
+Start it from the web cockpit; the command line, inside the container from notebooks/mini_av, needs the
 cockpit service stopped.
 """
 
@@ -49,7 +50,7 @@ def still(elapsed):
 
 
 def curve(elapsed):
-    return Controller().avoid('arc', 'left', elapsed)  # curves right, as when passing on the left (ARC9: with the trim)
+    return Controller().avoid('arc', 'left', elapsed)  # curves right, as when passing on the left (with MOTOR_TRIM)
 
 
 def held(elapsed, angle, found):

@@ -1,5 +1,5 @@
 """Offline replay: runs the trained models over the frames of recorded sessions and compares them with
-the color mask, per section (straight / gentle / sharp / no lane) and per driving direction (DATA2).
+the color mask, per section (straight / gentle / sharp / no lane) and per driving direction.
 No motors, no training: judge a model change here before driving.
 
     python3 tools/replay.py <session name part> [...] [--per-frame]     # in the container

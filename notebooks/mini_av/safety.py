@@ -1,4 +1,14 @@
-"""Safety checks shared by every program that drives the motors (DECISIONS.md, SAFETY)."""
+"""Safety checks shared by every program that drives the motors.
+
+Three independent guards, each with a fixed time limit:
+  - wait_for_new_frame: camera watchdog in the control loop. The loop never acts on an old image: if no new frame
+    arrives within STALE_TIMEOUT it raises CameraFrozen and the caller stops the motors.
+  - BatteryGuard: samples the pack voltage every VOLTAGE_PERIOD seconds (battery.read_voltage). It refuses a start
+    below MIN_START_VOLTAGE and raises BatteryLow when the voltage stays below MIN_RUN_VOLTAGE for LOW_VOLTAGE_TIME.
+  - MotorWatchdog: a daemon thread that stops the motors if the control loop stops feeding it, for example when the
+    loop hangs or crashed, so the last wheel command cannot keep the robot driving.
+The callers also stop the motors in a finally block, so every exit path ends with the motors off.
+"""
 
 import threading
 import time
@@ -23,8 +33,9 @@ class BatteryLow(Exception):
 
 
 def wait_for_new_frame(camera, old, timeout=STALE_TIMEOUT):
-    """Returns a frame newer than old; raises CameraFrozen if none arrives in time.
-    A new frame is a new array object: the camera thread ends silently on an error and keeps the last one."""
+    """Returns the next camera frame after old; raises CameraFrozen if none arrives within timeout seconds.
+    camera.value is the latest frame; each new frame is a new array object, so identity (is) tells new from old.
+    The camera thread ends silently on an error and keeps the last frame, so an unchanged frame means it died."""
     start = time.time()
     while camera.value is old:
         if time.time() - start > timeout:
@@ -34,7 +45,8 @@ def wait_for_new_frame(camera, old, timeout=STALE_TIMEOUT):
 
 
 class BatteryGuard(object):
-    """Reads the battery every VOLTAGE_PERIOD seconds and raises BatteryLow if it stays too low"""
+    """Reads the battery every VOLTAGE_PERIOD seconds and raises BatteryLow if it stays too low.
+    volts is the latest reading in volts. Call start_ok before driving and check once per control step."""
 
     def __init__(self):
         self.volts = read_voltage()
@@ -42,9 +54,13 @@ class BatteryGuard(object):
         self._low_since = None
 
     def start_ok(self):
+        """True if the resting voltage allows a start (at least MIN_START_VOLTAGE)"""
         return self.volts >= MIN_START_VOLTAGE
 
     def check(self):
+        """Returns the latest voltage in volts, reading the battery only if VOLTAGE_PERIOD has passed since the last
+        reading (cheap to call every step). Raises BatteryLow once the voltage has stayed below MIN_RUN_VOLTAGE for
+        more than LOW_VOLTAGE_TIME seconds; a reading at or above it resets that timer."""
         now = time.time()
         if now - self._last_read < VOLTAGE_PERIOD:
             return self.volts
@@ -59,7 +75,9 @@ class BatteryGuard(object):
 
 
 class MotorWatchdog(threading.Thread):
-    """Stops the motors when the control loop has not updated them for MOTOR_TIMEOUT seconds"""
+    """Daemon thread that stops the motors when the control loop has not updated them for MOTOR_TIMEOUT seconds.
+    Usage: start() it, call feed() after every motor command, hold lock around every robot call of the control
+    loop, and set running = False to end it. While no feed arrives it calls robot.stop() every 0.05 s."""
 
     def __init__(self, robot, timeout=MOTOR_TIMEOUT):
         threading.Thread.__init__(self, daemon=True)
@@ -70,7 +88,7 @@ class MotorWatchdog(threading.Thread):
         self.lock = threading.Lock()  # the control loop holds it too: no interleaved I2C motor writes
 
     def feed(self):
-        """Called by the control loop every time it sets the motors"""
+        """Records that the control loop set the motors just now (called after every motor command)"""
         self.last_feed = time.time()
 
     def run(self):

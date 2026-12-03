@@ -1,4 +1,4 @@
-"""Labels for the park model (PARK1) from the yellow mask (park_mask.py). Writes park_labels.csv into each session;
+"""Labels for the park model from the yellow mask (park_mask.py). Writes park_labels.csv into each session;
 the session's labels.csv (lane, curve, cup) stays as it is.
 
     python3 tools/park_label.py /home/jetbot/usb/images/datasets/<session> [more sessions...]

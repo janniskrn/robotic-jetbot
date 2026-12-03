@@ -1,4 +1,11 @@
-"""Computes the labels for recorded dataset sessions with the color mask (D10 stage 3).
+"""Computes the training labels for recorded dataset sessions with the color masks (lane_mask.py, cup_mask.py).
+
+Input: session folders with frame_*.jpg (224x224 camera frames) and session.json. Output per session: labels.csv, the
+label file train.py reads for the lane, curve and obstacle models, and review sheets (see below).
+Method: the blue tape is segmented by an HSV color threshold (lane_mask.blue_mask); the lane center is found from the
+tape lines at a lookahead row (LaneTracker); the curve is the second difference of the lane center over three rows;
+the cup is the red band found by cup_mask.find_cup. The frames are processed in order, because the trackers and the
+single-line rule use the previous frame.
 
 For every frame of a session it writes labels.csv:
     frame          image file name
@@ -7,8 +14,9 @@ For every frame of a session it writes labels.csv:
     lane_visible   1 if the lane is seen properly: both lines leaning the right way, or one line
                    shortly after such a frame (sharp curve); 0 otherwise (for example turned sideways)
     lane_x         lane center at the lookahead row, -1 (left edge) .. 1 (right edge); empty if lane_visible is 0
-    curve_value    bend of the lane center path over three rows ahead (signed, 0 = straight); empty if not measurable
-    curve_class    straight / gentle / sharp from curve_value; empty if curve_value is empty
+    curve_value    bend of the lane center path over three rows ahead (signed, negative = left, 0 = straight);
+                   empty if not measurable
+    curve_class    straight / gentle / sharp from |curve_value|; empty if curve_value is empty
                    Curve labels only come from sessions driven on the lane center: in weave and spin
                    sessions the robot is at an angle, and lens distortion then fakes a bend.
     cup_visible    1 if a red-band obstacle cup is seen (cup_mask.py), 0 otherwise
@@ -37,10 +45,10 @@ from cup_mask import find_cup
 from lane_mask import LOOKAHEAD_ROW, LaneTracker, blue_mask, is_left_line, line_centers
 
 MIN_TAPE_PIXELS = 150   # tape pixels on the floor (224x224 image) that count as "tape visible"
-# Rows (fraction of image height) where the lane center is measured for the bend, equally spaced,
-# with the lane width in pixels measured there on a straight.
+# (row, lane width): rows (fraction of image height) where the lane center is measured for the bend, equally
+# spaced, each with the lane width in pixels measured there on a straight.
 CURVE_ROWS = [(0.55, 123), (0.675, 172), (0.80, 208)]
-GENTLE_CURVE = 0.02     # |curve_value| from here on is a gentle curve (from 3 labeled laps, tune_b)
+GENTLE_CURVE = 0.02     # |curve_value| from here on is a gentle curve (set from three labeled laps)
 SHARP_CURVE = 0.045     # |curve_value| from here on is a sharp curve (couch curve: 0.05-0.10)
 LANE_WIDTH_RANGE = (100, 215)  # pixels two lines at the lookahead row may be apart to be this lane (162 on a straight)
 MAX_SINGLE_LINE_RUN = 4  # frames (1 s at 4 Hz) a single line is trusted after a frame with both lines
@@ -74,6 +82,7 @@ def both_lines_proper(mask, lines):
 
 
 def curve_class(value):
+    """'straight', 'gentle' or 'sharp' from |curve value|; '' (no label) if the curve could not be measured"""
     if value is None:
         return ''
     if abs(value) >= SHARP_CURVE:
@@ -107,9 +116,12 @@ def turn_around_frames(session_dir):
 
 
 def compute_labels(session_dir, curves_trusted):
-    """Label rows for every frame of a session (nothing is written).
+    """Label rows (dicts with the labels.csv columns) for every frame of a session; nothing is written.
 
     curves_trusted: give curve labels at all (replay.py uses the bend of every session to find the section)
+    A frame counts as lane_visible while both lines are seen properly, or for at most MAX_SINGLE_LINE_RUN frames
+    after such a frame with a single line whose center moved less than MAX_SINGLE_LINE_JUMP pixels (sharp curve,
+    where the second line leaves the image).
     """
     frames = sorted(glob.glob(os.path.join(session_dir, 'frame_*.jpg')))
     turning = turn_around_frames(session_dir)

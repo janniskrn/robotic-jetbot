@@ -12,7 +12,14 @@ Endpoints:
     POST /start     a job (cockpit.parse_start), for example
                     {"job": "drive", "mode": "adaptive", "seconds": 30, "stop_only": false, "pass_side": "auto"},
                     {"job": "motion_test", "test": "arc", "repeats": 1}, {"job": "cup_learn", "label": "straight"}
+    POST /park      {"armed": true or false}: arms or disarms "Park at next lot"
     POST /stop      stops the job
+
+HTTP server (http.server with one thread per connection). It opens the port first and loads the camera and the
+models afterwards (cockpit.Cockpit, about a minute), so a viewer waits instead of getting 'connection refused'.
+Every request that moves the robot needs Content-Type application/json: a page from another site cannot send that
+without a CORS preflight, so it cannot start the robot. SIGTERM and Ctrl-C give the same clean stop: the running job
+stops its motors, then the camera is released.
 """
 
 import http.server
@@ -81,7 +88,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def robot(self):
         """The robot side; after a start it loads for about a minute (camera, models) while the port is already open,
-        so a viewer waits here instead of getting 'connection refused' (COCK3)"""
+        so a viewer waits here instead of getting 'connection refused'"""
         self.server.ready.wait()
         return self.server.cockpit
 
@@ -134,7 +141,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             elif self.path == '/stop':
                 cockpit.stop_job()
                 self.send_json({'ok': True})
-            elif self.path == '/park':  # {"armed": true or false} (PARK1)
+            elif self.path == '/park':  # {"armed": true or false}
                 try:
                     length = int(self.headers.get('Content-Length', 0))
                     if not 0 <= length <= MAX_BODY:
@@ -181,7 +188,7 @@ def main():
     try:
         server = Server(('0.0.0.0', PORT), Handler)
         server.ready = threading.Event()  # set once the robot side runs
-        threading.Thread(target=server.serve_forever, daemon=True).start()  # the port answers at once (COCK3)
+        threading.Thread(target=server.serve_forever, daemon=True).start()  # the port answers at once
         print('cockpit on port %d, loading camera and models: open http://<robot-ip>:%d/' % (PORT, PORT), flush=True)
         from cockpit import Cockpit, parse_start  # torch and the models take seconds: only once the port is open
         server.parse_start = parse_start

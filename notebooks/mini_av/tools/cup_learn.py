@@ -4,12 +4,12 @@
     python3 tools/cup_learn.py straight 0       # last number: pulses at most; 0 measures once with the motors off
 
 At every stop (motors off) it saves one frame and one line of measurements: where the cup mask sees the band and what
-all models return on those frames. The distance comes from the band's size afterwards: 405 / sqrt(band pixels) cm
-(LEARN1). The pulses are timed and uneven (no encoders: 2 cm on average, the first ones barely moved), so they are
+all models return on those frames. The distance comes from the band's size afterwards: 405 / sqrt(band pixels) cm.
+The pulses are timed and uneven (no encoders: 2 cm on average, the first ones barely moved), so they are
 not a distance.
 
 Saves to usb/images/obstacle_survey/learn_<label>_<time>/ (stop_NN.jpg, stops.csv). Needs about 70 cm of free floor
-behind the robot. Start it from the cockpit (COCK1) and stop it there; the command line (inside the container)
+behind the robot. Start it from the web cockpit and stop it there; the command line (inside the container)
 needs the cockpit service stopped, stop it with Ctrl-C (scripts/stop_robot.sh).
 """
 

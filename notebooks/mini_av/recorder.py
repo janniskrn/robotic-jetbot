@@ -1,6 +1,9 @@
-"""Recording of camera frames into dataset sessions.
+"""Recording of camera frames into dataset sessions, the training data of the models.
 
-One session = one folder with JPEG frames and a session.json. Images always go to the USB stick (STORAGE.md).
+One session = one folder <root>/<date>_<time>_<name> with JPEG frames (frame_00000.jpg, ...) and a session.json
+(the metadata given at start plus name, started, period and the frame count). The sessions are labeled and used by
+the tools in tools/ for training. Images always go to the USB stick, never to the SD card; the sessions folder is
+a path inside the Jupyter container.
 """
 
 import json
@@ -12,7 +15,8 @@ DATASET_ROOT = '/workspace/usb/images/datasets'
 
 
 class Recorder(object):
-    """Saves at most one frame per period into the session folder"""
+    """Saves camera frames as JPEG files into one session folder, at most one frame per period seconds.
+    Usage: start(name, metadata), then offer(jpeg_bytes) for every camera frame, then stop()."""
 
     def __init__(self, period, root=DATASET_ROOT):
         self.period = period
@@ -27,7 +31,8 @@ class Recorder(object):
         return self.session_dir is not None
 
     def start(self, name, metadata):
-        """Creates the session folder. Fails if the USB stick is not mounted."""
+        """Creates the session folder, writes its session.json and returns the folder path. metadata is a dict
+        stored in session.json. Raises OSError if the folder cannot be created."""
         started = time.strftime('%Y-%m-%d_%H-%M-%S')
         self.session_dir = os.path.join(self.root, '%s_%s' % (started, name))
         os.makedirs(self.session_dir)
@@ -38,7 +43,9 @@ class Recorder(object):
         return self.session_dir
 
     def offer(self, jpeg_bytes):
-        """Saves the frame if a session is running and the period has passed"""
+        """Writes jpeg_bytes (an encoded JPEG image) as the next frame file if a session is running and period
+        seconds have passed since the last saved frame. Returns True if it was saved. Offering every camera frame
+        is intended: the period limits the recording rate."""
         if not self.recording:
             return False
         now = time.time()

@@ -1,8 +1,15 @@
-"""The cockpit's robot side: one camera and one Perception, used by the idle loop or by one job (COCK1).
+"""Robot side of the web cockpit: owns the one camera and the one Perception, and runs the jobs the page starts.
 
-Idle: the perception runs with the motors off, so the cockpit shows what the robot sees.
-A job (a drive.py run, a motion test, the cup distance survey) owns the camera and the motors while it runs and
-reports every step through publish(). The page shows the mode 'DRIVING' for all of them.
+Called by dashboard.py (HTTP server). Input: start and stop requests as JSON dicts, validated by parse_start().
+Output: the state dict (Cockpit.state) that dashboard.py sends to the page as JSON and as Server-Sent Events.
+
+Two users share the camera and the models, never at the same time:
+- Idle loop (thread): runs the perception with the motors off, so the page shows what the robot sees. It runs the
+  models only while someone watches, and ends the process if the camera sends no frames (the service restarts it).
+- Job (thread): a drive.py run, a motion test or the cup distance survey. It owns the camera and the motors while it
+  runs and reports every step through Shared.publish(). The page shows the mode 'DRIVING' for all of them.
+Cockpit.start_job() stops the idle loop before it starts a job and _run_job() restarts it afterwards. Shared holds
+the latest values and wakes the waiting event streams through a condition variable.
 """
 
 import collections
@@ -37,7 +44,9 @@ JOBS = {'drive': drive.run, 'motion_test': motion_test.run, 'cup_learn': cup_lea
 
 
 class Shared(object):
-    """The latest values for the web page. publish() is called by the idle loop or the driving loop (keep it cheap)."""
+    """The latest values for the web page. publish() is called by the idle loop or the driving loop (keep it cheap).
+
+    seq counts the changes, so a viewer can wait for a newer state; fps is the rate of publish() calls."""
 
     def __init__(self):
         self.cond = threading.Condition()  # woken by each publish
@@ -50,6 +59,7 @@ class Shared(object):
         self._count, self._since = 0, time.time()
 
     def watch(self, delta):
+        """Adds delta (+1 or -1) to the number of open event streams"""
         with self.cond:
             self.viewers += delta
 
@@ -64,6 +74,7 @@ class Shared(object):
                 self.fps, self._count, self._since = self._count / (now - self._since), 0, now
 
     def set_mode(self, mode, reason=None):
+        """Sets the mode shown on the page ('IDLE' or 'DRIVING'); reason is the stop reason of the last job"""
         with self.cond:
             self.mode = mode
             if reason is not None:
@@ -79,6 +90,7 @@ class Shared(object):
 
 
 def idle_values(percept, volts):
+    """The page's values dict for one idle frame, built from a Perception.observe() result and the battery voltage"""
     ahead = cup_ahead(percept)
     return {'mode': 'IDLE', 'lane_visible': percept['lane_visible'], 'lane_x': percept['lane_x'],
             'curve_class': percept['curve_class'], 'curve_dir': percept['curve_dir'],
@@ -165,7 +177,9 @@ def parse_start(body):
 
 
 class Cockpit(object):
-    """Owns the idle loop and the job thread: only one of them uses the camera's frames for the models"""
+    """Owns the idle loop and the job thread: only one of them uses the camera's frames for the models.
+
+    Public methods are called from the HTTP handler threads; self.lock protects the job and run bookkeeping."""
 
     def __init__(self):
         self.shared = Shared()
@@ -181,19 +195,22 @@ class Cockpit(object):
         self.idle, self.idle_stop = None, None
         self.job_thread, self.job_stop, self.job_title = None, None, None
         self.runs = collections.deque(maxlen=RECENT_RUNS)  # the finished jobs, newest first
-        self.park_armed = threading.Event()  # "Park at next lot": read live by a drive run, cleared when it ends (PARK1)
+        self.park_armed = threading.Event()  # "Park at next lot": read live by a drive run, cleared when it ends
 
     def start(self):
+        """Starts the video streamer and the idle loop"""
         self.streamer.start()
         self.start_idle()
 
     def start_idle(self):
+        """Starts the idle loop in a thread"""
         self.idle_stop = threading.Event()
         self.idle = threading.Thread(target=idle_loop, args=(self.shared, self.perception, self.camera,
                                                              self.idle_stop), daemon=True)
         self.idle.start()
 
     def stop_idle(self):
+        """Stops the idle loop and waits until its thread has ended"""
         if self.idle is not None:
             self.idle_stop.set()
             self.idle.join()
@@ -213,6 +230,7 @@ class Cockpit(object):
         return True
 
     def _run_job(self, job, options, title, stop_event):
+        """Job thread: runs the job, records it in the history, then restarts the idle loop"""
         reason, folder = '%s crashed: see the cockpit log (journalctl -u jetbot-cockpit)' % job, None
         started = time.time()
         if job == 'drive':
@@ -233,6 +251,7 @@ class Cockpit(object):
                 self.shared.set_mode('IDLE', reason)
 
     def stop_job(self):
+        """Asks the running job to stop (its stop event); the job stops the motors itself"""
         if self.job_stop is not None:
             self.job_stop.set()
 
@@ -258,6 +277,7 @@ class Cockpit(object):
                 'battery_pct': charge_percent(volts) if volts else None, 'values': values}
 
     def shutdown(self):
+        """Clean stop of the whole robot side: job, idle loop, streamer, camera"""
         self.stop_job()
         if self.job_thread is not None:
             self.job_thread.join()  # every job stops the motors in its finally

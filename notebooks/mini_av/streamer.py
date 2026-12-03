@@ -1,8 +1,13 @@
-"""Video for the cockpit (MJPEG): each picture is encoded once, in one thread, and sent to every viewer.
+"""Video of the web cockpit as MJPEG: each picture is encoded once, in one thread, and sent to every viewer.
 
-raw: read straight from the camera, so it runs at the camera rate whatever the driving loop does.
-overlay: situation.picture of every new camera frame, drawn in its own process (overlay_worker.py, SPEED2): in this
-process its pure Python held the interpreter lock and slowed the driving loop (30 Hz overlay: loop 29.6 -> 25.2 Hz).
+Used by cockpit.Cockpit (owns the Streamer) and dashboard.py (/stream.mjpg waits on a Feed and writes each new JPEG
+as one part of a multipart/x-mixed-replace response). Input: the camera object. Output: two Feeds with the latest
+JPEG, a sequence number and the frame rate.
+
+raw: the camera frame JPEG-encoded in this process, at the camera rate whatever the driving loop does.
+overlay: situation.picture of every new camera frame, drawn in a child process (overlay_worker.py, talks through
+pipes). Drawn in this process, its pure Python held the interpreter lock and slowed the driving loop (a 30 Hz
+overlay: loop 25.2 Hz instead of 29.6 Hz).
 Nothing is encoded while nobody watches.
 """
 
@@ -26,6 +31,7 @@ WORKER = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'overlay_worke
 
 
 def encode(image):
+    """JPEG bytes of a BGR image"""
     return cv2.imencode('.jpg', image, [cv2.IMWRITE_JPEG_QUALITY, JPEG_QUALITY])[1].tobytes()
 
 
@@ -40,6 +46,7 @@ class Feed(object):
         self._count, self._since = 0, time.time()
 
     def put(self, jpeg):
+        """Stores a new picture, wakes the waiting viewers and updates fps (pictures per second)"""
         with self.cond:
             self.seq, self.jpeg = self.seq + 1, jpeg
             self.cond.notify_all()
@@ -55,12 +62,14 @@ class Feed(object):
             return self.seq, self.jpeg
 
     def watch(self, delta):
+        """Adds delta (+1 or -1) to the number of viewers"""
         with self.cond:
             self.viewers += delta
             if self.viewers == 0:
                 self.fps = 0.0
 
     def watched(self):
+        """True while at least one viewer is connected"""
         return self.viewers > 0
 
 
@@ -96,6 +105,8 @@ class OverlayWorker(object):
 
 
 class Streamer(object):
+    """One encoding thread per Feed (raw and overlay); the threads encode only while their feed has viewers"""
+
     def __init__(self, camera):
         self.camera = camera
         self.raw, self.overlay = Feed(), Feed()
@@ -116,6 +127,7 @@ class Streamer(object):
                 thread.join()
 
     def feed(self, overlay):
+        """The overlay Feed if overlay is true, else the raw Feed"""
         return self.overlay if overlay else self.raw
 
     def _run(self, feed, picture):

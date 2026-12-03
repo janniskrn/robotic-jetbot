@@ -6,6 +6,10 @@ From the robot:    python3 ~/jetbot/notebooks/mini_av/battery.py
 From your PC:      ssh jetbot@<robot-ip> python3 jetbot/notebooks/mini_av/battery.py
 
 The estimate is valid with the charger unplugged and the motors off: under load the voltage sags, charging reads high.
+
+Method: the INA219 current monitor measures the pack voltage on the bus voltage register (read over I2C with plain
+file reads and writes, no driver library). The charge is a linear interpolation on a typical per-cell lithium-ion
+discharge curve at rest. safety.BatteryGuard uses read_voltage for the start and run checks of every driving program.
 """
 
 import fcntl
@@ -22,7 +26,8 @@ CELL_CURVE = [(3.30, 0), (3.50, 6), (3.60, 15), (3.70, 30), (3.80, 48), (3.90, 6
 
 
 def read_voltage():
-    """Battery pack voltage in volts"""
+    """Battery pack voltage in volts, read from the INA219 bus voltage register: select the chip with the I2C_SLAVE
+    ioctl, write the register number, read 2 bytes (big endian)"""
     fd = os.open(I2C_BUS, os.O_RDWR)
     try:
         fcntl.ioctl(fd, I2C_SLAVE, INA219_ADDRESS)
@@ -34,7 +39,9 @@ def read_voltage():
 
 
 def charge_percent(voltage):
-    """Estimated charge from the resting voltage, interpolated on the cell curve"""
+    """Estimated charge in percent (integer 0..100) of a pack at rest with the given voltage in volts: the voltage per
+    cell is interpolated linearly between the points of CELL_CURVE; at or below the first point it is 0, above the
+    last 100"""
     cell = voltage / CELLS
     if cell <= CELL_CURVE[0][0]:
         return 0

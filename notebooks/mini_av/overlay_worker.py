@@ -1,8 +1,13 @@
-"""The cockpit's overlay picture in its own process (SPEED2): reads camera frames on stdin, writes situation.picture
-JPEGs (plus the parking lot's tape, park_mask.draw) on stdout. Its pure Python runs on another core here and no longer slows the driving loop.
+"""Overlay picture of the web cockpit, drawn in its own process: camera frames in on stdin, JPEGs out on stdout.
 
-Each frame: height and width (two little-endian uint32), then height * width * 3 bytes BGR. Each answer: the JPEG's
-length (uint32), then the JPEG. Ends when stdin closes. Started by streamer.OverlayWorker.
+Started by streamer.OverlayWorker as a child process. For each frame it draws situation.picture (the color-mask
+overlay of lane and cups) plus the parking lot's tape (park_mask.draw), and JPEG-encodes the result. The drawing is
+pure Python; in its own process it runs on another core and does not hold the driving loop's interpreter lock.
+
+Protocol on the pipes (blocking, one answer per frame, little-endian):
+    in:  height and width (two uint32), then height * width * 3 bytes of BGR pixels
+    out: the JPEG's length (uint32), then the JPEG
+The process ends when stdin closes.
 """
 
 import struct
@@ -28,7 +33,7 @@ def main():
         if len(data) < height * width * 3:
             return
         frame = np.frombuffer(data, np.uint8).reshape(height, width, 3)
-        jpeg = encode(park_mask.draw(situation.picture(frame), frame))  # the lot's tape in orange (PARK1)
+        jpeg = encode(park_mask.draw(situation.picture(frame), frame))  # the lot's tape in orange
         sink.write(struct.pack('<I', len(jpeg)) + jpeg)
         sink.flush()
 

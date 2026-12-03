@@ -1,23 +1,36 @@
-"""Trains one model from the labeled dataset sessions (D2: one model per task).
+"""Trains one ResNet18 model (one per task) from the labeled dataset sessions.
 
     python3 tools/train.py --task lane  --val <session name part> [--val ...]
     python3 tools/train.py --task curve --val <session name part>
     python3 tools/train.py --task obstacle --val <session name part>
     python3 tools/train.py --task park --val <session name part>
 
-lane:  outputs lane_visible (yes/no) and lane_x; lane_x only counts on frames where the lane is visible.
-curve: straight / gentle / sharp, and left or right for a curve (vision.CURVE_MODEL_CLASSES); only frames
-       that have a curve class. A mirrored image swaps left and right.
-obstacle: outputs cup_visible (yes/no), cup_row and cup_x; row and x only count on frames with a cup (OBST2).
-       Frames of the cup sessions plus every OBSTACLE_OTHER_EVERY-th frame of the other sessions (no cups there).
-park:  outputs lot_visible (yes/no), lot_row and lot_x, from park_labels.csv (tools/park_label.py, PARK1). Every frame
-       of the sessions with the lot taped; of the older ones every PARK_OTHER_EVERY-th frame plus every frame with
+Input: the session folders under DATASET_ROOT. Each has frame_*.jpg (224x224 camera frames) and a label file written
+by auto_label.py (labels.csv) or park_label.py (park_labels.csv, park task). Output: models/<task>.pth (weights) and
+models/<task>.json (metrics per epoch, the best epoch, the train and validation sessions).
+Method: fine-tuning of an ImageNet-pretrained ResNet18 with a new last layer (vision.build_model), Adam optimizer,
+random mirror, brightness and contrast augmentation. The four tasks differ in label schema and loss:
+
+lane:  label columns lane_visible (1/0) and lane_x (-1 left edge .. 1 right edge, empty if not visible).
+       Output [visible logit, lane_x]. Loss: binary cross entropy on visible, plus mean squared error on lane_x
+       over the frames where the lane is visible.
+curve: label columns curve_class and curve_value (signed, negative = left). Classes straight / gentle / sharp,
+       and left or right for a curve (vision.CURVE_MODEL_CLASSES, 5 outputs); only frames that have a curve class.
+       A mirrored image swaps left and right. Loss: cross entropy, weighted by the inverse class frequency.
+obstacle: label columns cup_visible (1/0), cup_row (lower edge of the cup's red band, 0 top .. 1 bottom) and cup_x
+       (-1 .. 1). Output [visible logit, cup_row, cup_x]. Loss as for lane, with row and x only counted on frames
+       with a cup. Frames of the cup sessions plus every OBSTACLE_OTHER_EVERY-th frame of the other sessions
+       (no cups there).
+park:  label columns lot_visible (1/0, empty = frame left out), lot_row and lot_x, from park_labels.csv
+       (tools/park_label.py). Output [visible logit, lot_row, lot_x], loss as for obstacle. Every frame of the
+       sessions with the lot taped; of the older ones every PARK_OTHER_EVERY-th frame plus every frame with
        yellow-looking spots (what is not the lot).
 
-Whole sessions are held out for validation (--val), never single frames: neighboring frames look
-almost the same, so a random split would make the result look better than it is.
+Validation split: whole sessions are held out (--val, a part of the session name), never single frames. Neighboring
+frames look almost the same, so a random frame split would make the result look better than it is.
+Epoch selection: after every epoch the model is evaluated on the held-out sessions; the epoch with the lowest
+score() is kept and saved, so a later, worse epoch never overwrites it.
 Sessions with "test" in the name are never used. Runs on the robot (CUDA), a Mac (MPS) or a CPU.
-Saves the best model (see score()) to models/<task>.pth and its metrics to models/<task>.json.
 """
 
 import argparse
@@ -55,6 +68,7 @@ CONTRAST = 0.25        # random contrast change of up to +-25 %
 
 
 def device():
+    """Best available torch device: CUDA, then Apple MPS, then CPU"""
     if torch.cuda.is_available():
         return torch.device('cuda')
     if getattr(torch.backends, 'mps', None) is not None and torch.backends.mps.is_available():
@@ -63,7 +77,10 @@ def device():
 
 
 def load_rows(root, task):
-    """(image path, session name, label row) for every usable frame, by session"""
+    """(image path, session name, label row) for every usable frame, by session.
+
+    root: dataset folder with one subfolder per session. Frames without a label for the task are skipped, and
+    the frames of the sessions without the target object are thinned out (see the module docstring)."""
     rows = []
     labels_name = 'park_labels.csv' if task == 'park' else 'labels.csv'
     for labels_path in sorted(glob.glob(os.path.join(root, '*', labels_name))):
@@ -85,7 +102,10 @@ def load_rows(root, task):
 
 
 def target(task, row, flipped):
-    """Label as a float vector: lane = [visible, x], obstacle and park = [visible, row, x], curve = [class index]"""
+    """Label as a float vector: lane = [visible, x], obstacle and park = [visible, row, x], curve = [class index].
+
+    flipped: the image was mirrored left to right, so x changes sign and a left curve becomes a right curve.
+    Position labels are 0.0 where nothing is visible (the loss ignores them there)."""
     if task == 'park':
         visible = float(row['lot_visible'])
         lot_row = float(row['lot_row']) if visible else 0.0
@@ -118,7 +138,7 @@ def augment(bgr):
 
 
 def batches(rows, task, train):
-    """Yields (images, targets) tensors"""
+    """Yields (images, targets) tensors of up to BATCH_SIZE frames; shuffled and augmented only when train"""
     order = list(range(len(rows)))
     if train:
         random.shuffle(order)
@@ -135,7 +155,11 @@ def batches(rows, task, train):
 
 
 def loss_and_stats(task, out, y):
-    """Loss plus counts for the metrics"""
+    """Loss of one batch plus counts for the metrics.
+
+    Regression tasks (lane, obstacle, park): out = [visible logit, positions...]. The loss is binary cross
+    entropy on the visible logit plus mean squared error on the positions, over the frames that show the object.
+    Curve: cross entropy over the 5 curve classes with the class weights from main()."""
     if task in ('lane', 'obstacle', 'park'):
         # first output: visible (yes/no); the others are positions that only count where something is visible
         visible = y[:, 0]
@@ -160,7 +184,8 @@ def loss_and_stats(task, out, y):
 
 
 def run_epoch(model, rows, task, dev, optimizer=None):
-    """One pass over rows; trains if an optimizer is given. Returns the metrics."""
+    """One pass over rows; trains if an optimizer is given, otherwise only evaluates. Returns the metrics dict
+    (mean loss, accuracy, and per task the mean absolute position errors or the confusion matrix)."""
     model.train(optimizer is not None)
     total = {'loss': 0.0, 'correct': 0, 'x_count': 0, 'false_visible': 0, 'missed_visible': 0, 'error_sums': 0.0,
              'confusion': np.zeros((CLASSES, CLASSES), dtype=int)}
@@ -193,8 +218,8 @@ def run_epoch(model, rows, task, dev, optimizer=None):
 
 def score(task, metrics):
     """Lower is better: decides which epoch is kept. Lane and obstacle: the position error (what steering and the
-    obstacle trigger use) plus the share of wrong "visible" answers; the total loss let a less accurate epoch win
-    twice (LANE2, OBST4). Curve: the loss."""
+    obstacle trigger use) plus the share of wrong "visible" answers; the total loss sometimes picked a less
+    accurate epoch. Curve: the loss."""
     if task == 'lane':
         return metrics['lane_x_mean_error'] + (1.0 - metrics['accuracy'])
     if task == 'obstacle':
@@ -207,6 +232,7 @@ def score(task, metrics):
 
 
 def main():
+    """Splits the sessions, trains for --epochs epochs, keeps the best epoch and writes the report"""
     parser = argparse.ArgumentParser()
     parser.add_argument('--task', choices=['lane', 'curve', 'obstacle', 'park'], required=True)
     parser.add_argument('--val', action='append', required=True, help='part of a session name held out for validation')
@@ -215,6 +241,7 @@ def main():
     args = parser.parse_args()
 
     rows = load_rows(args.root, args.task)
+    # session-disjoint split: a session is in validation if any --val text is part of its name
     val = [r for r in rows if any(v in r[1] for v in args.val)]
     train = [r for r in rows if not any(v in r[1] for v in args.val)]
     print('train %d frames from %d sessions, validation %d frames from %s' % (
@@ -242,6 +269,7 @@ def main():
             epoch, train_metrics['loss'], val_metrics['loss'], val_metrics['accuracy'],
             ''.join('  val %s %.3f' % (k, v) for k, v in val_metrics.items() if k.endswith('_mean_error')),
             time.time() - start))
+        # keep the epoch with the lowest validation score, not the last one
         if best is None or score(args.task, val_metrics) < score(args.task, best['val']):
             best = history[-1]
             # legacy format so older PyTorch versions can load it as well

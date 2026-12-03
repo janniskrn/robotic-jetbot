@@ -1,14 +1,24 @@
-"""Where the robot is relative to the lane (SIT1): tape traced over the whole floor part of the image, near and far.
+"""Where the robot is relative to the lane: tape traced over the whole floor part of the image, near and far.
 
-Tape lines become chains of points (rows for lines running away, columns for lines across the view); two lines
-leaning toward each other about one lane width apart are the two borders of a lane. Result:
+Input: a 224 x 224 BGR frame. Method, all classical image processing (no network):
+    1. HSV color threshold for blue tape, looser (lower saturation) in the far part of the image, where tape looks pale.
+    2. Run-length extraction on sampled rows (lines running away from the robot) and sampled columns (lines across the
+       view); runs of a plausible width, given the lane width at that image row, are tape pieces.
+    3. Greedy chaining of pieces from step to step into point chains, tolerating small gaps; chains that are too
+       short or not smooth are dropped (floor marks); tape across the view in front of the wall is checked for wall.
+    4. Least-squares straight line fit (np.polyfit) through each chain.
+    5. Two lines leaning toward each other going up, about one lane width apart, are the two borders of a lane.
+
+Tape lines become chains of points (rows for lines running away, columns for lines across the view). Result of
+situation():
 
     zone      'in lane', 'on a line', 'lane to the left', 'lane to the right', 'line ahead' (tape across the view),
               'one line only', 'no lane'
     center    lane center at the robot's nose, -1 (left image edge) .. 1 (right), None without a lane
     heading   which way the lane runs ahead, degrees in the image: positive = it bends off to the right of the robot
 
-Far tape looks pale, so the masks are looser than lane_mask's. A script measurement (HYBRID), no decisions here.
+Far tape looks pale, so the masks are looser than lane_mask's. A measurement from the color mask (the lane model
+recognizes, this script measures geometry); no driving decisions here.
 """
 
 import math
@@ -28,7 +38,7 @@ STEP = 4             # pixels between two traced rows (or columns)
 LINK = 14            # pixels a line may move sideways per step and still be the same line
 MAX_SKIP = 4         # steps a line may be missing (far tape breaks into pieces)
 MAX_LEAN = 3.0       # a line traced by columns takes part in the pairing up to this many pixels sideways per row
-WALL_ABOVE = (5, 10)  # image rows above a line that are checked for wall
+WALL_ABOVE = (5, 10)  # image rows above a line across the view (nearest, farthest) that are checked for wall
 WALL_HUE = 90        # hue from which that looks like the wall (the floor is beige, hue 5-35)
 WALL_SAT = 40        # and a saturation below this
 SAME = 8             # pixels: a column point this close to a row point is the same tape
@@ -49,14 +59,16 @@ PAIR_WIDTH = (0.5, 1.7)  # share of the lane width two lines may be apart to be 
 
 
 def lane_width(row):
+    """Lane width in pixels at an image row (or array of rows), interpolated from the WIDTH_ROWS / WIDTH_PX table"""
     return np.interp(row, WIDTH_ROWS, WIDTH_PX)
 
 
-WIDTH_AT_ROW = lane_width(np.arange(IMAGE_SIZE))  # the lane width of each image row, looked up once (SPEED1)
+WIDTH_AT_ROW = lane_width(np.arange(IMAGE_SIZE))  # the lane width of each image row, computed once for speed
 
 
 def tape_mask(bgr):
-    """Tape on the floor part of the image: a looser threshold far away"""
+    """Returns a bool mask of tape pixels below FAR_TOP: HSV threshold with NEAR_SAT_MIN from NEAR_TOP down and the
+    looser FAR_SAT_MIN above it"""
     hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)
     near, far = [cv2.inRange(hsv, (lane_mask.HUE_MIN, saturation, lane_mask.VAL_MIN), (lane_mask.HUE_MAX, 255, 255))
                  for saturation in (NEAR_SAT_MIN, FAR_SAT_MIN)]
@@ -68,7 +80,8 @@ def tape_mask(bgr):
 
 
 def runs(lines):
-    """For each row of a 2-D bool array, its runs of True as (start, end), end not included; all rows in one go"""
+    """For each row of a 2-D bool array, its runs of True as (start, end), end not included; all rows in one go
+    (one numpy pass over the transitions between False and True)"""
     padded = np.zeros((lines.shape[0], lines.shape[1] + 2), dtype=bool)
     padded[:, 1:-1] = lines
     # row by row, so a run's start and end come in pairs; plain ints, as numpy numbers are slow one at a time
@@ -80,8 +93,10 @@ def runs(lines):
 
 
 def pieces(spans, row=None, widest=TAPE_SHARE[1]):
-    """Centers of the runs (start, end) whose length fits tape; row: the image row of a traced row, None for a
-    traced column (the row is then the run's middle); widest: largest length as a share of the lane width"""
+    """Centers of the runs (start, end) whose length fits tape, in pixels along the traced row or column.
+    row: the image row of a traced row, None for a traced column (the row is then the run's middle); widest: largest
+    length as a share of the lane width at that row. The narrowest length is TAPE_SHARE[0] of the lane width, 1
+    pixel in the far band"""
     found = []
     for start, end in spans:
         middle = (start + end - 1) / 2.0
@@ -94,8 +109,11 @@ def pieces(spans, row=None, widest=TAPE_SHARE[1]):
 
 
 def chains_of(lines_of_points, far_row):
-    """Links points of successive rows (or columns), given as [(position, [values])], into chains; far_row(point)
-    tells whether a point lies in the far band"""
+    """Links points of successive rows (or columns), given as [(position, [values])], into chains of (position,
+    value). A point joins the chain whose last point is at most MAX_SKIP + 1 steps back (MAX_SKIP steps may be
+    missing) and within LINK pixels per step, the closest value first; each chain takes one point per position.
+    Returns the chains with enough points (MIN_POINTS, MIN_POINTS_FAR if all points are far) that are smooth.
+    far_row(point) tells whether a point lies in the far band"""
     chains = []
     for position, values in lines_of_points:
         taken = set()
@@ -115,7 +133,8 @@ def chains_of(lines_of_points, far_row):
 
 
 def smooth(chain):
-    """True if the line bends little from point to point (the median ignores a kink at the image edge)"""
+    """True if the median absolute second difference of the chain's values is at most MAX_WIGGLE pixels (tape is
+    smooth; the median ignores a kink at the image edge)"""
     values = np.array([value for _, value in chain], dtype=float)
     return np.median(np.abs(np.diff(values, 2))) <= MAX_WIGGLE
 
@@ -135,7 +154,10 @@ def below_wall(chain, hsv):
 
 
 def trace(bgr):
-    """(lines away from the robot as chains of (row, x), lines across the view as chains of (x, row))"""
+    """Returns (lines away from the robot as chains of (row, x), lines across the view as chains of (x, row)).
+    Rows are sampled every STEP pixels from the bottom up, columns every STEP pixels. A chain across the view is
+    dropped when more than half of its points lie on tape already found by the rows, or when the image above it
+    looks like the wall (below_wall)"""
     mask = tape_mask(bgr)
     hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)
     height, width = mask.shape
@@ -152,18 +174,23 @@ def trace(bgr):
 
 
 def fit(chain):
-    """Straight line value = a * position + b through a chain, with its range"""
+    """Least-squares straight line value = a * position + b through a chain of (position, value). Returns a dict
+    with a, b, the range top..bottom of the positions and the chain's points"""
     positions, values = zip(*chain)
     a, b = np.polyfit(positions, values, 1)
     return {'a': a, 'b': b, 'top': min(positions), 'bottom': max(positions), 'points': chain}
 
 
 def x_at(line, row):
+    """Value of a fitted line at a position (its image column when the line was traced by rows)"""
     return line['a'] * row + line['b']
 
 
 def lane_pair(lines):
-    """The nearest two lines (left, right) that look like the borders of one lane, or None (a far pair can fit by chance)"""
+    """Returns the nearest two lines (left, right) that look like the borders of one lane, or None. A pair must
+    overlap in height, lean toward each other going up, and be PAIR_WIDTH times the lane width apart where both
+    exist. The pair reaching nearest to the robot wins (in steps of NEAR_STEP pixels), then the one closest to one
+    lane width. A far pair can fit by chance"""
     best, best_key = None, None
     for i, first in enumerate(lines):
         for second in lines[i + 1:]:
@@ -181,8 +208,8 @@ def lane_pair(lines):
 
 
 def picture(bgr):
-    """The picture twice as large with situation() drawn on it: yellow = lines running away (cyan: only far), green =
-    tape across the view, red = the lane pair, red dot = lane center at the nose, pink triangle = the nose"""
+    """Returns the picture twice as large with situation() drawn on it: yellow = lines running away (cyan: only far),
+    green = tape across the view, red = the lane pair, red dot = lane center at the nose, pink triangle = the nose"""
     seen = situation(bgr)
     scale = 2
     image = cv2.resize(bgr, None, fx=scale, fy=scale, interpolation=cv2.INTER_LINEAR)
@@ -207,7 +234,10 @@ def picture(bgr):
 
 
 def situation(bgr):
-    """Returns a dict: zone, center, heading (see the module text), lines, across and pair (for pictures)"""
+    """Returns a dict: zone, center, heading (see the module text), lines, across and pair (for pictures).
+    lines are the fitted lines running away, across the fitted lines across the view (as column -> row). Tape across
+    the view takes part in the pairing only up to MAX_LEAN pixels sideways per row. 'on a line' wins
+    over the lane zones: a line near the nose means the robot stands on tape"""
     height = bgr.shape[0]
     bottom = height - 1
     along, across = trace(bgr)
