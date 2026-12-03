@@ -1,10 +1,8 @@
 # Mini Autonomous Vehicle (our code)
 
-Everything the team writes for the challenge lives here. The stock NVIDIA notebooks (in the other `notebooks/`
-folders of the git repository) stay untouched and are used as building blocks only. Run everything inside the Jupyter container from this
-folder (`docker exec -w /workspace/jetbot/notebooks/mini_av jetbot_jupyter python3 ...`). The cockpit service owns
-the camera and about 2 GB of memory: `sudo systemctl stop jetbot-cockpit` before a notebook or script uses the camera,
-and before a training or TensorRT conversion; `start` afterwards. In idle it runs the models only while a page is open.
+Everything the team writes for the challenge lives here. Run it inside the Jupyter container from this folder
+(`docker exec -w /workspace/jetbot/notebooks/mini_av jetbot_jupyter python3 ...`). Stop the cockpit service before a
+notebook or script uses the camera (`sudo systemctl stop jetbot-cockpit`, `start` afterwards).
 
 ## Driving program (this folder)
 

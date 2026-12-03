@@ -21,7 +21,7 @@ that justifies it is kept.
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-MODEL_DIR = os.path.join(HERE, 'models')        # SD card
+MODEL_DIR = os.path.join(HERE, 'models')        # in the repository folder, not in git
 LOG_ROOT = '/workspace/usb/logs'                # data folder (path inside the Jupyter container)
 
 # Perception

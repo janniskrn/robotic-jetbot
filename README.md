@@ -23,7 +23,7 @@ camera -> perception.py -> decision.py -> control.py -> motors
 - `control.py` turns the state into wheel speeds: PD steering with curve feedforward, a speed set by the
   curvature, and the phase sequences of the swerve and the parking maneuver.
 
-Every tuning value is a named constant in `notebooks/mini_av/config.py`, with its unit and the reason for its value.
+Tuning values are named constants with their unit and the reason for their value (see Configuration).
 
 ## Hardware
 
@@ -72,8 +72,8 @@ Everything runs inside the stock container, so there is nothing to `pip install`
 4. Camera frames, datasets and run logs go to the data folder `/home/jetbot/usb` on the SD card, outside the
    repository. The programs create it on first use; `STORAGE.md` has the layout.
 5. Copy the trained models into `notebooks/mini_av/models/` (`lane.pth`, `curve.pth`, `obstacle.pth`,
-   `park.pth`). Git ignores `*.pth` files, the submission ZIP contains them. Then build the TensorRT versions on the robot,
-   because an engine only runs on the GPU it was built on:
+   `park.pth`). Git ignores `*.pth` files, the submission ZIP contains them. Then build the TensorRT versions on
+   the robot, because an engine only runs on the GPU it was built on:
 
    ```bash
    sudo docker exec -w /workspace/jetbot/notebooks/mini_av jetbot_jupyter python3 tools/convert_trt.py --task lane
@@ -106,10 +106,25 @@ Everything runs inside the stock container, so there is nothing to `pip install`
 | `motion test`, `cup distance`       | Test the swerve moves without a cup, calibrate the cup distance                       |
 | **STOP** (Space or Esc)             | Stops the motors at once                                                              |
 
-Every run writes a log to `/home/jetbot/usb/logs/<date>_<name>/`.
+Every run writes a log to `/home/jetbot/usb/logs/<date>_<time>_<name>/`.
 
 **Emergency stop** from any terminal: `~/jetbot/scripts/stop_robot.sh`. The program also stops by itself when the
 battery runs low, the camera freezes for 0.5 s, or it cannot find the lane.
+
+## Configuration
+
+All settings are named constants at the top of a file in `notebooks/mini_av/`:
+
+| File | Settings |
+| :--- | :--- |
+| `config.py` | Speeds, steering gains, model thresholds, state timeouts, swerve and parking maneuvers, log folder |
+| `lane_mask.py` | Blue lane tape color (HSV) and the lane width in pixels (`LANE_WIDTH`) |
+| `cup_mask.py`, `park_mask.py` | Red cup band and yellow lot tape colors (HSV) |
+| `safety.py` | Battery limits (11.4 V to start, 10.8 V while driving) and the camera watchdog (0.5 s) |
+| `dashboard.py` | Cockpit port (`PORT = 8080`) |
+
+On a new course, check the tape colors and `LANE_WIDTH` first, then the
+speeds (`SPEED_STRAIGHT`, `SPEED_GENTLE`, `SPEED_SHARP`) and `MOTOR_TRIM` if the robot pulls to one side.
 
 ## Training the models
 
