@@ -5,7 +5,7 @@
 # The ZIP holds one folder jetbot/: unpack it in /home/jetbot, the scripts expect /home/jetbot/jetbot.
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
-OUT_DIR=/home/jetbot/usb/submission   # large files live on the USB stick (STORAGE.md)
+OUT_DIR=/home/jetbot/usb/submission   # large files live in the data folder (STORAGE.md)
 OUT="$OUT_DIR/jetbot_mini_av_$(date +%Y-%m-%d).zip"
 INCLUDE=(README.md LICENSE.md STORAGE.md notebooks/mini_av
          scripts/camera scripts/dashboard.sh scripts/install_cockpit_service.sh

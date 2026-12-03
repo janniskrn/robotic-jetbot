@@ -26,7 +26,7 @@ dist/
 !docs/images/**
 dataset*/
 *.zip
-# Symlinks into the USB stick (see STORAGE.md)
+# Symlinks into the data folder /home/jetbot/usb (see STORAGE.md)
 dataset*
 snapshots
 
@@ -45,6 +45,6 @@ diagrams/*.finalize.json
 diagrams/*.finalize-summary.json
 diagrams/*.delivery.json
 
-# Videos stay on the USB stick (usb/videos/), like images
+# Videos stay in the data folder (usb/videos/), like images
 *.mp4
 *.mov

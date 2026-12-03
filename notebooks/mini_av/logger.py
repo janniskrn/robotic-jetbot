@@ -1,4 +1,4 @@
-"""Run log of one drive: one CSV row per control step plus run.json with the settings, on the USB stick.
+"""Run log of one drive: one CSV row per control step plus run.json with the settings, in the data folder.
 
 Used by drive.py (one RunLogger per run). Input: the run name, the run's settings and one dict of values per
 control step. Output: the folder config.LOG_ROOT/<date>_<time>_<name>/ with

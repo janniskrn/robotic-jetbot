@@ -48,7 +48,5 @@ Run from this folder, for example `python3 tools/train.py --task lane --val <ses
 
 ## Rules
 
-- Images and datasets only on the USB stick: `/workspace/usb/images/datasets/` (see `STORAGE.md`).
-- Model weights (`*.pth`) stay on the SD card in `models/`.
-- Offline checks of the decision and recovery logic: `python3 -B /home/jetbot/usb/logs/test_avoid.py <this folder>`
-  on the host.
+- Images and datasets only in the data folder outside the repository: `/workspace/usb/images/datasets/` (see `STORAGE.md`).
+- Model weights (`*.pth`) stay in `models/` (not in git).

@@ -2,21 +2,23 @@
 
 How storage on the JetBot is set up, and the rules for where files go.
 
-## Rule: images only on the USB stick
+## Rule: data in the data folder, code in the repository
 
-All camera images and image datasets are saved on the USB stick, never on the SD card.
-Code, notebooks, and model weights (`*.pth`) stay on the SD card.
+Camera images, datasets, run logs, videos and backups go to the data folder `/home/jetbot/usb` on the SD card, never
+into the repository. Code, notebooks and model weights (`*.pth`) stay in the repository folder. The data folder is not
+in git; the folder name comes from the USB stick that held this data until 2026-12-02 (see below).
 
 ## Layout
 
 | What | Where (host) | Where (inside Jupyter) |
 |------|--------------|------------------------|
-| USB stick | `/home/jetbot/usb` | `/workspace/usb` |
+| Data folder (SD card) | `/home/jetbot/usb` | `/workspace/usb` |
+| Run logs | `/home/jetbot/usb/logs/<date>_<time>_<name>/` | `/workspace/usb/logs/...` |
 | Images and datasets | `/home/jetbot/usb/images/<notebook folder>/` | `/workspace/usb/images/<notebook folder>/` |
 | Backups | `/home/jetbot/usb/backup/<date>/` | `/workspace/usb/backup/<date>/` |
 | Repository | `/home/jetbot/jetbot` | `/workspace/jetbot` |
 
-The existing notebooks save to relative folders such as `dataset`. Those folders are **symlinks** into the stick, so the notebooks work unchanged:
+The existing notebooks save to relative folders such as `dataset`. Those folders are **symlinks** into the data folder, so the notebooks work unchanged:
 
 | Notebook folder | Symlink target |
 |-----------------|----------------|
@@ -40,44 +42,21 @@ Or use an absolute path in code: `/workspace/usb/images/<folder>/<name>`.
 
 ### Known caveat
 
-`zip -r dataset.zip dataset` replaces the `dataset.zip` symlink with a regular file on the SD card, because `zip` writes a temp file and renames it. Delete the zip after downloading it, or create it on the stick directly:
+`zip -r dataset.zip dataset` replaces the `dataset.zip` symlink with a regular file on the SD card, because `zip` writes a temp file and renames it. Delete the zip after downloading it, or create it in the data folder directly:
 `zip -r -q ../../../usb/images/collision_avoidance/dataset.zip dataset`.
 
-## USB stick
+## Former USB stick
 
-- SanDisk Ultra 32 GB, exFAT, label `Niklas32GB`, UUID `6A78-691B`. It was not formatted, so it can still be read on a Mac/PC.
-- exFAT driver: `exfat-fuse` and `exfat-utils` (installed with apt).
-- Mounted at boot through `/etc/fstab` (backup of the old file: `/etc/fstab.bak-2026-09-16`):
-
-  ```
-  UUID=6A78-691B  /home/jetbot/usb  exfat  defaults,nofail,uid=1000,gid=1000,umask=022,x-systemd.device-timeout=15s,x-systemd.before=docker.service  0  0
-  ```
-
-  - `nofail`, `x-systemd.device-timeout=15s`: the robot still boots without the stick.
-  - `x-systemd.before=docker.service`: the stick is mounted **before** Docker starts. The Jupyter container only sees mounts that exist when it starts (propagation `rprivate`).
-- The empty mount point is locked with `chattr +i /home/jetbot/usb`. If the stick is not mounted, nothing can be written there, so images can never land on the SD card by accident. Notebooks fail with an error instead.
-
-### If the stick was not mounted (plugged in after boot)
-
-```bash
-sudo mount /home/jetbot/usb
-sudo docker restart jetbot_jupyter   # Jupyter only sees the stick after a restart
-```
-
-### Removing the stick safely
-
-Stop data-collection notebooks first, then:
-
-```bash
-sync && sudo umount /home/jetbot/usb
-```
+Until 2026-12-02 the data folder was a USB stick (SanDisk Ultra 32 GB, exFAT, UUID `6A78-691B`) mounted at
+`/home/jetbot/usb`. Its whole content (1.8 GB) was copied to the SD card at the same path and checked by checksum, so
+every path in the code stayed the same. The fstab line is commented out (backup: `/etc/fstab.bak-2026-12-02`) and the
+stick was removed; it still holds its own copy of the data up to that day.
 
 ### Checks
 
 ```bash
-findmnt /home/jetbot/usb                                     # stick mounted?
 sudo docker exec jetbot_jupyter ls /workspace/usb/images     # visible in Jupyter?
-df -h / /home/jetbot/usb                                     # free space
+df -h /                                                      # free space on the SD card
 ```
 
 ## SD card
@@ -99,6 +78,7 @@ df -h / /home/jetbot/usb                                     # free space
 
 ## Backup
 
-Before the migration on 2026-09-16, the collision-avoidance dataset, `dataset.zip`, `best_model.pth`, and `best_model_resnet18.pth` were copied to `/home/jetbot/usb/backup/2026-09-16/collision_avoidance/` and checked with sha256.
+Before the SD card was resized on 2026-09-16, the collision-avoidance dataset, `dataset.zip`, `best_model.pth`, and `best_model_resnet18.pth` were copied to `/home/jetbot/usb/backup/2026-09-16/collision_avoidance/` and checked with sha256.
 
-The stick is the only copy of the images. Copy important datasets to a laptop regularly.
+The SD card is the only copy of the data recorded after 2026-12-02. Copy important datasets and logs to a laptop
+regularly.

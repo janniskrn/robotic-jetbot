@@ -22,7 +22,7 @@ import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODEL_DIR = os.path.join(HERE, 'models')        # SD card
-LOG_ROOT = '/workspace/usb/logs'                # USB stick (inside the Jupyter container)
+LOG_ROOT = '/workspace/usb/logs'                # data folder (path inside the Jupyter container)
 
 # Perception
 LANE_VISIBLE_THRESHOLD = 0.5  # lane model probability above which the lane counts as visible

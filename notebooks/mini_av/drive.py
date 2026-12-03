@@ -53,7 +53,7 @@ from safety import BatteryGuard, BatteryLow, CameraFrozen, MotorWatchdog, wait_f
 
 
 UNDO_STEPS = 60        # recent wheel commands kept for the undo in LINE_RECOVERY: more than the 1.5 s it drives back
-RECORD_HZ = 4.0        # camera frames saved per second as a dataset session (images on the USB stick)
+RECORD_HZ = 4.0        # camera frames saved per second as a dataset session (images in the data folder)
 STARTUP_TIMEOUT = 3.0  # seconds to wait (motors off) for the lane at the start: the camera exposure needs a moment
 
 
@@ -66,7 +66,7 @@ class NotInLot(Exception):
 
 
 def start_frame_saver(recorder):
-    """Starts a thread that JPEG-encodes frames and hands them to recorder, so a slow USB write never blocks the
+    """Starts a thread that JPEG-encodes frames and hands them to recorder, so a slow disk write never blocks the
     control loop. Returns (queue, thread). Put camera frames into the queue with put_nowait (a full queue of 8: skip
     the frame); put None to end the thread."""
     frames = queue.Queue(maxsize=8)
@@ -293,7 +293,7 @@ def run(name, seconds, baseline=False, use_curve=True, stop_event=None, stop_onl
         if own_camera:
             camera.stop()
         try:
-            frames.put(None, timeout=2.0)  # a stalled USB write must not hold up the end of the run
+            frames.put(None, timeout=2.0)  # a stalled disk write must not hold up the end of the run
         except queue.Full:
             pass
         saver.join(timeout=2.0)

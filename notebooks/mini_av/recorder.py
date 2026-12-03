@@ -2,8 +2,8 @@
 
 One session = one folder <root>/<date>_<time>_<name> with JPEG frames (frame_00000.jpg, ...) and a session.json
 (the metadata given at start plus name, started, period and the frame count). The sessions are labeled and used by
-the tools in tools/ for training. Images always go to the USB stick, never to the SD card; the sessions folder is
-a path inside the Jupyter container.
+the tools in tools/ for training. Images always go to the data folder /home/jetbot/usb, never into the repository;
+the sessions folder is a path inside the Jupyter container.
 """
 
 import json

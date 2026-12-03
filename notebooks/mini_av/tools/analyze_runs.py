@@ -3,7 +3,7 @@
     python3 tools/analyze_runs.py <log folder> [<log folder> ...]
 
 Run on the robot host (needs matplotlib). The table goes to results/week1/task1_results.md in the repo,
-the graphs to the USB stick (usb/images/results/week1/), because images never go on the SD card.
+the graphs to the data folder (usb/images/results/week1/), because images never go into the repository.
 """
 
 import csv

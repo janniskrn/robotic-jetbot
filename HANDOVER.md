@@ -23,7 +23,7 @@ For the next Claude session. Read this, then `CLAUDE.md` (6.1b where what is, 6.
 - Open: the lot in dim evening light (tape value under `VALUE_MIN` 140: lot lost, 'not in the parking lot');
   check the wobble on a plain drive run against `2026-11-30_03-09-52` (loop 0.056 s per step).
 - Offline: `python3 -B /home/jetbot/usb/logs/session_tools_2026-11-30/park_check.py notebooks/mini_av` (parking and
-  leaving phases on made-up percepts) and `usb/logs/test_avoid.py` (157 checks). Run summaries: `park_summary.py`,
+  leaving phases on made-up percepts) and `checks/test_avoid.py` (157 checks). Run summaries: `park_summary.py`,
   `watch.py` in the same folder. Calibration photos of the perfect pose: `usb/images/park_calibration/`.
 
 ## Open for the next session (2026-11-30, end; improvements and debts only, no new topics)
@@ -54,7 +54,7 @@ For the next Claude session. Read this, then `CLAUDE.md` (6.1b where what is, 6.
 
 - Everything is committed and pushed on `master`; no other branches of ours, no worktrees. The skill
   `presentation-html` was removed by the user (`.claude/SKILLS.md`).
-- Offline checks: `python3 -B /home/jetbot/usb/logs/test_avoid.py ~/jetbot/notebooks/mini_av` -> 155 of 155 (X15-X18
+- Offline checks: `python3 -B checks/test_avoid.py notebooks/mini_av` -> 155 of 155 (X15-X18
   replay logged runs; they need the `tape_row` column, logged since `ARC9`).
 - Every run and test starts in the cockpit (`http://<robot-ip>:8080`, service `jetbot-cockpit`, always on; `COCK3`:
   the port opens at once, the robot side loads behind it). Claude can start runs itself:
@@ -117,7 +117,7 @@ For the next Claude session. Read this, then `CLAUDE.md` (6.1b where what is, 6.
 ## Start notes of the morning (2026-11-22, superseded above)
 
 - Everything is committed and pushed on `master`; no open branches or worktrees.
-- Offline checks: `python3 -B /home/jetbot/usb/logs/test_avoid.py ~/jetbot/notebooks/mini_av` -> 109 of 109.
+- Offline checks: `python3 -B checks/test_avoid.py notebooks/mini_av` -> 109 of 109.
 - The cockpit runs as the service `jetbot-cockpit` at `http://<robot-ip>:8080` (live video 30 fps, state by
   Server-Sent Events). Stop it before notebooks, tools that use the camera, training or TensorRT.
 - Not yet driven since 2026-11-19: the swerve fixes `ARC1`/`TURN2` (S1h), the refactor (`REF1`-`REF3`, same behavior
@@ -166,7 +166,7 @@ For the next Claude session. Read this, then `CLAUDE.md` (6.1b where what is, 6.
   search (the "lost lane during the swerve"). (2) The curve sometimes ends before the cup is passed; `ROAD_RECOVERY`
   ignored cups and the robot hit it (`05-22-28` knocked it over, then followed a far line off the track). (3) The lane
   losses in the sharp curve right after rejoining were 2 of 3 caused by (2).
-- Fixes (user go for all three, offline only, 99 checks in `usb/logs/test_avoid.py`): `DIR1` direction from the first
+- Fixes (user go for all three, offline only, 99 checks in `checks/test_avoid.py`): `DIR1` direction from the first
   sharp curve, kept all run; `TURN1` turn the other way after going past the lane; `RECOV2` new swerve when a cup is
   still close in `ROAD_RECOVERY`. Offline tools: `usb/logs/session_tools_2026-11-18/`.
 - Next on the track: one run each way with cups, also a cup just before a curve (PLAN S1g). Look at the `phase`
@@ -216,7 +216,7 @@ For the next Claude session. Read this, then `CLAUDE.md` (6.1b where what is, 6.
 - **`LINE_RECOVERY` (`LINE1`, `LINE2`, `find_lane.py`):** undo (1.5 s of wheel commands backwards), sweep (about 100
   degrees each way), search (one turn, nearest tape, drive across it). Search stops with the Stop button and the time
   limit; no forward pulse without tape in view.
-- **Offline test:** `usb/logs/test_avoid.py`, 82 checks (`python3 -B test_avoid.py ~/jetbot/notebooks/mini_av`), not in the repo.
+- **Offline test:** `checks/test_avoid.py`, 82 checks (`python3 -B test_avoid.py ~/jetbot/notebooks/mini_av`), not in the repo.
   Test helpers of this session: `usb/logs/session_tools_2026-11-08/` (`go.sh`, `find.sh` have paths of the old scratchpad).
 
 ## Open problems, in the order to work on them

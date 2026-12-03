@@ -32,7 +32,6 @@ Every tuning value is a named constant in `notebooks/mini_av/config.py`, with it
 | Waveshare JetBot kit, Jetson Nano 4 GB  | Motor driver and INA219 battery monitor on I2C bus 1, no wheel encoders       |
 | IMX219-160 wide-angle camera            | On the CSI port, fixed mount                                                  |
 | 3S lithium-ion battery pack (3 x 18650) | Do not drive below 11.4 V at rest                                             |
-| USB stick (32 GB or more)               | Holds all camera images, datasets and run logs, mounted at `/home/jetbot/usb` |
 | Wi-Fi                                   | The laptop and the robot on the same network                                  |
 | USB gamepad (optional)                  | Plugged into the laptop, only for recording training data                     |
 
@@ -70,8 +69,8 @@ Everything runs inside the stock container, so there is nothing to `pip install`
    sudo bash ~/jetbot/scripts/camera/install_camera_isp.sh
    ```
 
-4. Mount the USB stick at `/home/jetbot/usb` through `/etc/fstab`, so that it is mounted before Docker starts.
-   The exact line and the checks are in `STORAGE.md`.
+4. Camera frames, datasets and run logs go to the data folder `/home/jetbot/usb` on the SD card, outside the
+   repository. The programs create it on first use; `STORAGE.md` has the layout.
 5. Copy the trained models into `notebooks/mini_av/models/` (`lane.pth`, `curve.pth`, `obstacle.pth`,
    `park.pth`). Git ignores `*.pth` files, the submission ZIP contains them. Then build the TensorRT versions on the robot,
    because an engine only runs on the GPU it was built on:
@@ -133,6 +132,6 @@ Run the tools inside the container from `notebooks/mini_av`, as in step 5 of the
 | :--------------------------------------- | :--------------------------------------------------------------------------------------------------- |
 | `notebooks/mini_av/`                     | Our driving program, cockpit (`dashboard.py`, `web/`), models and tools                              |
 | `notebooks/mini_av/STATE_MACHINE.md`     | State table and diagram, kept in step with `decision.py`                                             |
-| `STORAGE.md`                             | USB stick setup: images on the stick, code and models on the SD card                                 |
+| `STORAGE.md`                             | Where data goes: images, datasets and logs in `/home/jetbot/usb`, code and models in the repository   |
 | `scripts/`                               | Cockpit service, emergency stop, camera repair and setup, the submission ZIP (`build_submission.sh`) |
 | `jetbot/`, `docker/`, other `notebooks/` | NVIDIA upstream, used as is; only in the git repository, not in the ZIP                              |

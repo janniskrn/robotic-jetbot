@@ -116,13 +116,14 @@ Code style:
 | `scripts/` | `stop_robot.sh` (the cockpit comes back idle after it), cockpit service files, `restart_camera.sh`, `archify.sh`, camera setup |
 | `jetbot/`, `docker/`, other `notebooks/` folders | NVIDIA upstream: used as is, not changed |
 | `archive/` | Old plans; do not update |
-| `/home/jetbot/usb/` (not in git) | `images/datasets/` (camera frames), `logs/` (run logs, the offline check `test_avoid.py`), `videos/` |
+| `/home/jetbot/usb/` (not in git) | Data folder on the SD card (the USB stick is gone since 2026-12-02, the path stayed): `images/datasets/` (camera frames), `logs/` (run logs, session tools), `videos/` |
+| `checks/test_avoid.py` | Offline checks of decision, control and recovery (replays logged runs and frames from the data folder); not in the submission ZIP |
 
 How to run and check (inside the container `jetbot_jupyter`, which sees the repository as `/workspace/jetbot`):
 - Drive and test: the web cockpit (always running, see 6.1c). Only for debugging, with the service stopped:
   `04_drive.ipynb` or
   `echo 'jetbot' | sudo -S -p '' docker exec -w /workspace/jetbot/notebooks/mini_av jetbot_jupyter python3 drive.py --name <name> --seconds 60`.
-- Offline checks (host, no robot needed): `python3 -B /home/jetbot/usb/logs/test_avoid.py <code folder>`; all must pass
+- Offline checks (host, no robot needed): `python3 -B checks/test_avoid.py notebooks/mini_av`; all must pass
   before a driving change is proposed for the track.
 
 ### 6.1c The Cockpit Is the Entry Point (COCK1)
@@ -162,12 +163,13 @@ Every week ends with a demonstration of that week's tasks.
 - **Use a lot of machine learning** in the project (e.g. learned perception for road, obstacles, signs, intersections, parking, the lead JetBot) where it makes sense.
 - **Use a state machine.** Keep each version of the code together with its matching state machine (a diagram or table of states and transitions), so code and state machine always fit together.
 
-## 7. Storage: Images Only on the USB Stick
+## 7. Storage: Data in the Data Folder, Never in the Repository
 
-- All images and image datasets must be saved on the USB stick, never on the SD card. See `STORAGE.md`.
+- All images, datasets, run logs and videos go to the data folder `/home/jetbot/usb` on the SD card (it was a USB
+  stick until 2026-12-02; the path stayed). Never into the repository. See `STORAGE.md`.
 - Host path `/home/jetbot/usb/images/`, which Jupyter sees as `/workspace/usb/images/`.
 - Any new image folder is a symlink into `usb/images/` (or an absolute `/workspace/usb/images/...` path).
-- Model weights (`*.pth`) stay on the SD card.
+- Model weights (`*.pth`) stay in `notebooks/mini_av/models/` (gitignored).
 
 ## 8. Sudo
 
