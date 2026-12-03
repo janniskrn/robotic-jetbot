@@ -1,6 +1,48 @@
-"""Control: lane position and curve class -> wheel speeds (Task 1: D4 steering, D5 speed).
+"""Control layer: lane position and curve class -> (left, right) wheel speeds.
 
-Our own control layer between the model output and the motors. Steering: PD on lane_x plus a curve feedforward.
+Input: perception results (lane_x, curve_probs, curve_dir) and, for the maneuvers, the phase and the seconds spent in
+it, both supplied by the decision layer (decision.py). Output: wheel speeds in -1..1 for the left and right motor.
+Nothing here reads the camera or decides a state change. drive.wheel_command picks the method for the current state.
+
+Conventions: lane_x is the lane center at the lookahead row, -1 (left image edge) .. 1 (right image edge). steering
+is a wheel speed difference, positive turns right. Speeds are fractions of the motor range, -1..1.
+
+Lane following (update): a PD controller on lane_x plus a curve feedforward.
+  steering = SCHEDULE * (KP * lane_x + clamp(KD * d(lane_x)/dt, -D_MAX, D_MAX)) + feedforward
+  - P term: KP * lane_x steers toward the lane center.
+  - D term: derivative of a smoothed lane_x (exponential average with weight D_SMOOTHING) over the step time dt,
+    limited to +-STEERING_D_MAX, damps the swing around the center.
+  - Gain scheduling: SCHEDULE = REF_SPEED / max(speed, REF_SPEED) shrinks P and D above the speed the gains were
+    tuned at, because a correction moves a faster robot further before the next frame.
+  - Feedforward (curve_turn, feedforward): a base turn into the curve from the curve model. Its size is
+    p_gentle * FEEDFORWARD_GENTLE + p_sharp * FEEDFORWARD_SHARP, its sign is the sign of curve_dir (the bend
+    direction, p_right - p_left). It is added after the schedule and is dropped when the robot is already on the
+    inside of the curve, where P alone steers it back.
+  - The steering command changes by at most STEERING_RATE per second (limit_change).
+
+Speed (target_speed): the curve model's class probabilities pick the speed, a gain schedule by curvature:
+  model_speed = p_straight * SPEED_STRAIGHT + p_gentle * SPEED_GENTLE + p_sharp * SPEED_SHARP
+  steering_speed falls linearly from SPEED_STRAIGHT to SPEED_SHARP as |lane_x| goes from TURN_SLOW_START to
+  TURN_SLOW_FULL, so the robot stays slow while it still turns, also when the curve model already sees a straight.
+  target = min(model_speed, steering_speed, speed_limit). The speed follows the target with a rate limit
+  (SPEED_UP_RATE accelerating, SPEED_DOWN_RATE braking, per second).
+
+Wheel mixing (wheels): differential drive with a motor trim for the stronger left motor.
+  left = speed + steering + MOTOR_TRIM, right = speed - steering - MOTOR_TRIM, both clamped to -1..1.
+
+Baseline controller (Controller(baseline=True)): stock JetBot style for the comparison run, plain P steering
+(steering = KP * lane_x) at the constant BASELINE_SPEED, without D term, feedforward or rate limit. With
+use_curve=False the steering is ours but the speed stays at BASELINE_SPEED, so runs differ only in steering.
+
+Time-based open-loop maneuvers: the robot has no encoders or gyro, so these methods map a phase name and the seconds
+since the phase began to fixed wheel speeds. The decision layer ends each phase on a camera mark or a time limit.
+  avoid: swerve around a cup: brake, turn_out, arc (or pass while the curve is paused), turn_in, turn_back
+  stop: standing in front of a cup: brake, back, wait
+  park: beside the parking lot: brake, turn, align, enter (the pass before is lane following)
+  leave: out of the lot: back, align, square, turn
+  recover: slow search for the lane after a swerve
+Turns in place use the kick-and-ramp wheel speed of turn_speed: a short kick breaks the robot free, then a slow steady
+speed turns it reliably.
 """
 
 import config
@@ -9,12 +51,15 @@ SPEEDS = [config.SPEED_STRAIGHT, config.SPEED_GENTLE, config.SPEED_SHARP]  # sam
 
 
 def clamp(value, low, high):
+    """Returns value limited to the range low..high"""
     return max(low, min(high, value))
 
 
 def turn_speed(elapsed):
-    """Wheel speed of a turn in place: a short kick to break the robot free, then the slow speed (MOVE2); a turn that
-    takes long speeds up, so a stalled one breaks free (ARC12)"""
+    """Returns the wheel speed (0..1) of a turn in place, elapsed seconds after it began: a short kick to break the
+    robot free (TURN_KICK), then the slow speed TURN_SPEED. A turn that takes long speeds up (TURN_RAMP), so a stalled
+    one breaks free:
+    speed = min(top, TURN_SPEED + rate * max(0, elapsed - after))"""
     if elapsed < config.TURN_KICK[1]:
         return config.TURN_KICK[0]
     after, rate, top = config.TURN_RAMP
@@ -22,13 +67,17 @@ def turn_speed(elapsed):
 
 
 def limit_change(target, current, up_rate, down_rate, dt):
-    """Moves current toward target by at most up_rate (rising) or down_rate (falling) per second"""
+    """Returns current moved toward target by at most up_rate (rising) or down_rate (falling) per second.
+    dt: seconds since the last step. A slew-rate limiter that smooths speed and steering changes"""
     if target > current:
         return min(target, current + up_rate * dt)
     return max(target, current - down_rate * dt)
 
 
 class Controller(object):
+    """Turns perception results into wheel speeds. Keeps the last steering and speed (for rate limiting and for the
+    log) and the smoothed lane_x of the D term. One instance per run; reset() clears it after a stop."""
+
     def __init__(self, baseline=False, use_curve=True):
         self.baseline = baseline    # stock JetBot style for the comparison run: plain P, constant speed
         self.use_curve = use_curve  # False: our steering at the baseline speed
@@ -42,28 +91,41 @@ class Controller(object):
         self.__init__(self.baseline, self.use_curve)
 
     def target_speed(self, curve_probs, lane_x):
-        """The slower of the curve model's speed (blended by its probabilities) and the steering's: the robot stays
-        slow while it is still turning, also when the curve model already sees the straight ahead"""
+        """Returns the target speed (0..1): the slower of the curve model's speed and the steering's speed.
+        curve_probs: [p_straight, p_gentle, p_sharp]; lane_x: -1..1.
+        model_speed = sum(p_i * SPEED_i), the speeds blended by the curve probabilities.
+        steering_speed goes linearly from SPEED_STRAIGHT down to SPEED_SHARP as |lane_x| rises from TURN_SLOW_START to
+        TURN_SLOW_FULL. The robot stays slow while it is still turning, also when the curve model already sees the
+        straight ahead"""
         model_speed = sum(p * v for p, v in zip(curve_probs, SPEEDS))
         turning = clamp((abs(lane_x) - config.TURN_SLOW_START) / (config.TURN_SLOW_FULL - config.TURN_SLOW_START), 0, 1)
         steering_speed = config.SPEED_STRAIGHT - turning * (config.SPEED_STRAIGHT - config.SPEED_SHARP)
         return min(model_speed, steering_speed)
 
     def curve_turn(self, curve_probs, curve_dir):
-        """Base turn for the curve ahead (curve model: size from how sharp, sign from which way it bends)"""
+        """Returns the base turn (steering units, positive right) for the curve ahead, 0 when the bend direction is
+        unclear (|curve_dir| < FEEDFORWARD_MIN_DIR).
+        size = p_gentle * FEEDFORWARD_GENTLE + p_sharp * FEEDFORWARD_SHARP, from how sharp the curve is;
+        the sign is the sign of curve_dir (the curve model's p_right - p_left), from which way it bends"""
         if abs(curve_dir) < config.FEEDFORWARD_MIN_DIR:
             return 0.0
         size = curve_probs[1] * config.FEEDFORWARD_GENTLE + curve_probs[2] * config.FEEDFORWARD_SHARP
         return size if curve_dir > 0 else -size
 
     def feedforward(self, curve_probs, curve_dir):
-        """The curve turn, or none when the robot is already inside the curve: then P steers it back"""
+        """Returns the curve turn (see curve_turn), or 0 when the robot is already inside the curve, that is lane_x
+        points to the outside of the curve (opposite sign to curve_dir) by more than FEEDFORWARD_MAX_INSIDE. Then P
+        steers it back"""
         if self.lane_x * curve_dir < 0 and abs(self.lane_x) > config.FEEDFORWARD_MAX_INSIDE:
             return 0.0
         return self.curve_turn(curve_probs, curve_dir)
 
     def update(self, lane_x, curve_probs, curve_dir, dt, speed_limit=None):
-        """Returns (left, right) wheel speeds; speed_limit caps the target speed (state SLOW_DOWN)"""
+        """Returns (left, right) wheel speeds for one step of lane following (ROAD_FOLLOWING, SLOW_DOWN).
+        lane_x: lane center, -1..1; curve_probs: [p_straight, p_gentle, p_sharp]; curve_dir: bend direction, -1..1
+        (negative left); dt: seconds since the last step; speed_limit: optional cap on the target speed (SLOW_DOWN).
+        steering = SCHEDULE * (KP * lane_x + KD * d(lane_x)/dt) + feedforward, rate limited. Speed: target_speed,
+        capped by speed_limit, rate limited. See the module docstring"""
         if self.baseline:
             self.steering = config.STEERING_KP * lane_x
             self.speed = config.BASELINE_SPEED
@@ -88,17 +150,22 @@ class Controller(object):
         return self.wheels()
 
     def hold(self, curve_probs, curve_dir, dt):
-        """Returns (left, right) for a short gap without the lane (lane_x is not trained on such frames). In a curve
-        the robot keeps turning into it at least as hard as the curve turn (DATA2); on a straight it keeps the command"""
+        """Returns (left, right) for a short gap without the lane (lane_x is not trained on such frames).
+        In a curve the robot keeps turning into it at least as hard as the curve turn: the steering is rate limited
+        up to curve_turn when it is smaller or points the other way. On a straight it keeps the last command.
+        curve_probs, curve_dir: as in update; dt: seconds since the last step"""
         turn = self.curve_turn(curve_probs, curve_dir)
         if turn != 0.0 and (self.steering * turn <= 0.0 or abs(self.steering) < abs(turn)):
             self.steering = limit_change(turn, self.steering, config.STEERING_RATE, config.STEERING_RATE, dt)
         return self.wheels()
 
     def avoid(self, phase, side, elapsed):
-        """Returns (left, right) for a swerve phase (decision.avoid_action); side: the pass side; elapsed: seconds in
-        the phase. brake: stand still; turn_out, turn_in: turn in place toward the pass side; arc: curve away from
-        it around the cup; pass: straight on; turn_back: turn in place away from the pass side"""
+        """Returns (left, right) for a swerve phase (decision.avoid_action).
+        phase: 'brake', 'turn_out', 'arc', 'pass', 'turn_in' or 'turn_back'; side: the pass side, 'left' or 'right';
+        elapsed: seconds in the phase.
+        brake: stand still (a short reverse pulse); turn_out, turn_in: turn in place toward the pass side; arc: curve
+        away from it around the cup, wheel speeds ARC_WHEELS (outer, inner) mirrored by side, with the motor trim;
+        pass: straight on at ARC_STRAIGHT; turn_back: turn in place away from the pass side"""
         if phase == 'brake':
             return self.stop(phase, elapsed)
         if phase == 'pass':
@@ -107,7 +174,7 @@ class Controller(object):
         if phase == 'arc':
             outer, inner = config.ARC_WHEELS
             left, right = (inner, outer) if toward > 0 else (outer, inner)
-            # the left motor is stronger: without the trim the curve to the left was much wider (ARC9)
+            # the left motor is stronger: without the trim the curve to the left was much wider
             return round(left + config.MOTOR_TRIM, 3), round(right - config.MOTOR_TRIM, 3)
         spin = toward * turn_speed(elapsed)
         if phase == 'turn_back':
@@ -115,8 +182,10 @@ class Controller(object):
         return spin, -spin
 
     def stop(self, phase, elapsed):
-        """Returns (left, right) in front of a cup (decision.STOP_PHASES): brake = a short reverse pulse (at 0 the
-        motor board lets the wheels coast); back = slowly backwards; wait = off"""
+        """Returns (left, right) in front of a cup (decision.STOP_PHASES).
+        phase: 'brake', 'back' or 'wait'; elapsed: seconds in the phase.
+        brake: a reverse pulse of BRAKE seconds (at 0 the motor board lets the wheels coast), then off;
+        back: slowly backwards at BACKUP_SPEED; wait: off"""
         if phase == 'back':
             return -config.BACKUP_SPEED, -config.BACKUP_SPEED
         if phase == 'brake' and elapsed < config.BRAKE[1]:
@@ -124,15 +193,19 @@ class Controller(object):
         return 0.0, 0.0
 
     def park(self, phase, side, elapsed, heading=0.0, nudge=0):
-        """Returns (left, right) in PARKING after the pass (decision.PARK_PHASES): brake = reverse pulse, then off;
-        turn = in place toward the lot's side at PARK_TURN_SPEED after the kick; align = a short turn (nudge
-        -1/-2 left, +1/+2 right) or standing still (0); enter = slowly forward, holding the heading: the lane line's
-        angle (> 0: turn right), 0 without it"""
-        if phase == 'turn':  # steady after the kick: the same roll-on each time (PARK26)
+        """Returns (left, right) in PARKING after the pass beside the lot (decision.PARK_PHASES).
+        phase: 'brake', 'turn', 'align' or 'enter'; side: the lot's side, 'left' or 'right'; elapsed: seconds in the
+        phase; heading: the lane line's angle in degrees (> 0: turn right), 0 without it; nudge: -2, -1, 0, 1, 2.
+        brake: reverse pulse, then off;
+        turn: in place toward the lot's side, at the kick speed TURN_KICK at first, then the steady PARK_TURN_SPEED;
+        align: one small turn of PARK_NUDGE speed, on both wheels in place (nudge +-2) or on one wheel with the other
+        standing (nudge +-1), + turns right, - left; nudge 0 stands still;
+        enter: slowly forward at PARK_SPEED with steering = PARK_KA * heading (P on the lane line's angle)"""
+        if phase == 'turn':  # steady after the kick: the same roll-on each time
             speed = config.TURN_KICK[0] if elapsed < config.TURN_KICK[1] else config.PARK_TURN_SPEED
             spin = (-1.0 if side == 'left' else 1.0) * speed
             return spin, -spin
-        if phase == 'align':  # one wheel forward, the other standing: a smaller turn than both wheels (PARK11)
+        if phase == 'align':  # one wheel forward, the other standing: a smaller turn than both wheels
             if abs(nudge) == 2:  # both wheels: in place, about 5 degrees
                 spin = config.PARK_NUDGE[0] if nudge > 0 else -config.PARK_NUDGE[0]
                 return spin, -spin
@@ -144,16 +217,22 @@ class Controller(object):
         return self.stop('brake', elapsed)
 
     def leave(self, phase, direction, elapsed, back_error=0.0, nudge=0, slow=False):
-        """Returns (left, right) leaving the lot (decision.LEAVE_PHASES): back = straight backwards with the motor trim,
-        steered on the lane line's angle back_error once it is in view (> 0: turn right, the left wheel backs slower);
-        align, square = the nudges of squaring up before parking; turn = in place toward the driving direction
-        (clockwise: right), slow near the lane"""
+        """Returns (left, right) leaving the lot (decision.LEAVE_PHASES).
+        phase: 'back', 'align', 'square' or 'turn'; direction: 'cw' (turn right) or 'ccw'; elapsed: seconds in the
+        phase; back_error: the lane line's angle in degrees (> 0: turn right), 0 until it is in view; nudge: as in
+        park; slow: True near the lane.
+        back: straight backwards at LEAVE_SPEED (LEAVE_KICK at the start to break free) with the motor trim, turn =
+        clamp(LEAVE_KA * back_error, +-LEAVE_TURN_LIMIT) once the lane line is in view (> 0: turn right, the left
+        wheel backs slower);
+        align: a forward BRAKE pulse first, which stops the backward roll, then the nudges of park('align');
+        square: the nudges of squaring up before parking;
+        turn: in place toward the driving direction at TURN_BACK_SPEED, at TURN_SPEED when slow"""
         if phase == 'back':
             turn = clamp(config.LEAVE_KA * back_error, -config.LEAVE_TURN_LIMIT, config.LEAVE_TURN_LIMIT)
             speed = config.LEAVE_KICK[0] if elapsed < config.LEAVE_KICK[1] else config.LEAVE_SPEED  # break free
             # the left motor is stronger (MOTOR_TRIM < 0): backwards it, too, gets the smaller speed
             return -speed - config.MOTOR_TRIM + turn, -speed + config.MOTOR_TRIM - turn
-        if phase == 'align' and elapsed < config.BRAKE[1]:  # stop the backward roll at once (PARK26)
+        if phase == 'align' and elapsed < config.BRAKE[1]:  # stop the backward roll at once
             return config.BRAKE[0], config.BRAKE[0]
         if phase in ('align', 'square'):
             return self.park('align', None, elapsed, 0.0, nudge)
@@ -161,14 +240,15 @@ class Controller(object):
         return spin, -spin
 
     def recover(self, side):
-        """Returns (left, right) while the lane is not seen in ROAD_RECOVERY: slowly forward, gently away from the
-        pass side"""
+        """Returns (left, right) while the lane is not seen in ROAD_RECOVERY: slowly forward at RECOVER_SPEED with a
+        gentle steering of RECOVER_TURN away from the pass side ('left' pass side: turn right, positive steering)"""
         self.steering = config.RECOVER_TURN if side == 'left' else -config.RECOVER_TURN
         self.speed = config.RECOVER_SPEED
         return self.wheels()
 
     def wheels(self):
-        """(left, right) wheel speeds from the current speed and steering"""
+        """Returns (left, right) wheel speeds from the current speed and steering, clamped to -1..1:
+        left = speed + steering + MOTOR_TRIM, right = speed - steering - MOTOR_TRIM (differential drive, trimmed)"""
         left = self.speed + self.steering + config.MOTOR_TRIM
         right = self.speed - self.steering - config.MOTOR_TRIM
         return clamp(left, -1.0, 1.0), clamp(right, -1.0, 1.0)
