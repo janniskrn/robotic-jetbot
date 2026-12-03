@@ -20,8 +20,6 @@ LOCAL = 25
 ROI_TOP = 0.40     # ignore everything above this fraction of the image height (chair legs, a yellow flag)
 MIN_PIXELS = 25    # smallest yellow blob that counts as tape
 TALL = 2.5         # blobs this many times taller than wide are legs of the couch or a chair, not tape on the floor
-MID_ROW = 0.56     # facing the lot, the row where its middle is measured between its two side lines (PARK12)
-MID_WIDTH = 60     # pixels the two side lines are apart there at least (one line alone gives no middle)
 
 
 def yellow_mask(bgr):
@@ -54,18 +52,12 @@ def draw(picture, bgr):
 
 
 def find_lot(bgr):
-    """Returns (center x -1..1, lowest row 0..1, pixels, highest row 0..1, middle x -1..1 or None) of the yellow tape
-    on the floor, or None if there is none. Facing the lot: the highest tape is the top of the P beyond its end line,
-    it comes down as the robot drives in (PARK3); middle x is halfway between the two side lines at MID_ROW, a point
-    on the lot's center line ahead of the robot (PARK12)"""
+    """Returns (center x -1..1, lowest row 0..1, pixels, highest row 0..1) of the yellow tape on the floor, or None
+    if there is none. Facing the lot: the highest tape is the top of the P beyond its end line,
+    it comes down as the robot drives in (PARK3)"""
     pixels = lot_pixels(bgr)
     ys, xs = np.nonzero(pixels)
     if len(xs) == 0:
         return None
     height, width = bgr.shape[:2]
-    row = int(MID_ROW * height)
-    columns = np.nonzero(pixels[row - 1:row + 2].any(axis=0))[0]
-    middle = None
-    if len(columns) and columns.max() - columns.min() >= MID_WIDTH:
-        middle = (columns.min() + columns.max()) / float(width) - 1.0
-    return xs.mean() / (width / 2.0) - 1.0, ys.max() / float(height), int(len(xs)), ys.min() / float(height), middle
+    return xs.mean() / (width / 2.0) - 1.0, ys.max() / float(height), int(len(xs)), ys.min() / float(height)
