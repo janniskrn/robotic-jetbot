@@ -3,7 +3,7 @@
 
 const RETRY_MS = 1000;      // wait before the video reconnects
 const STALE_MS = 1500;      // no state for this long: the link counts as stale
-const LOW_BATTERY_V = 11.4; // CLAUDE.md: do not drive below
+const LOW_BATTERY_V = 11.4; // do not drive below this voltage at rest (about 50 % charge)
 const HISTORY_LEN = 8;      // states shown in the history row
 const FLASH_MS = 1000;
 const COLOR = { green: '#2ecc71', yellow: '#f1c40f', orange: '#e67e22', red: '#e74c3c', gray: '#7f8c8d' };

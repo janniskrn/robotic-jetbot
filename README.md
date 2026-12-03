@@ -2,8 +2,8 @@
 
 A Waveshare JetBot (Jetson Nano) that drives itself on a taped course: it follows a lane, slows down for sharp
 curves, swerves around cups and finds the lane again, and parks in a lot and leaves it. One explicit state machine
-decides what the robot does. Built by our team for the 6-week Mini Autonomous Vehicle Challenge
-(`guide/PROJECT_GUIDE_1.md`), on top of [NVIDIA-AI-IOT/jetbot](https://github.com/NVIDIA-AI-IOT/jetbot).
+decides what the robot does. Built by our team for the 6-week Mini Autonomous Vehicle Challenge, on top of
+[NVIDIA-AI-IOT/jetbot](https://github.com/NVIDIA-AI-IOT/jetbot).
 
 Traffic signs, intersections and following a lead JetBot (Tasks 3, 4 and 7) are not in this version yet.
 
@@ -23,8 +23,7 @@ camera -> perception.py -> decision.py -> control.py -> motors
 - `control.py` turns the state into wheel speeds: PD steering with curve feedforward, a speed set by the
   curvature, and the phase sequences of the swerve and the parking maneuver.
 
-Every tuning value is a named constant in `notebooks/mini_av/config.py`. Code comments cite decision IDs such as
-`ARC1`, `DECISIONS.md` explains each one.
+Every tuning value is a named constant in `notebooks/mini_av/config.py`, with its unit and the reason for its value.
 
 ## Hardware
 
@@ -58,7 +57,8 @@ Everything runs inside the stock container, so there is nothing to `pip install`
 ## Setup (once per robot)
 
 1. Flash the JetBot 0.4.3 image to the SD card and boot. Log in as `jetbot` (password `jetbot`) and connect Wi-Fi.
-2. Clone this repository to `/home/jetbot/jetbot` (the scripts expect that path):
+2. Clone this repository to `/home/jetbot/jetbot` (the scripts expect that path), or unpack the submission ZIP in
+   `/home/jetbot`:
 
    ```bash
    git clone https://github.com/janniskrn/robotic-jetbot.git ~/jetbot
@@ -129,13 +129,10 @@ Run the tools inside the container from `notebooks/mini_av`, as in step 5 of the
 
 ## Repository layout
 
-| Path                                     | What                                                                    |
-| :--------------------------------------- | :---------------------------------------------------------------------- |
-| `notebooks/mini_av/`                     | Our driving program, cockpit (`dashboard.py`, `web/`), models and tools |
-| `notebooks/mini_av/STATE_MACHINE.md`     | State table and diagram, kept in step with `decision.py`                |
-| `DECISIONS.md`, `PLAN.md`                | Every design decision with its reason, the working plan                 |
-| `STORAGE.md`                             | USB stick setup: images on the stick, code and models on the SD card    |
-| `guide/`                                 | Course material and our reading of it (`GOAL.md`)                       |
-| `presentation/`, `results/`, `diagrams/` | Weekly slides, result tables, diagrams                                  |
-| `scripts/`                               | Cockpit service, emergency stop, camera repair and setup                |
-| `jetbot/`, `docker/`, other `notebooks/` | NVIDIA upstream, used as is                                             |
+| Path                                     | What                                                                                                 |
+| :--------------------------------------- | :--------------------------------------------------------------------------------------------------- |
+| `notebooks/mini_av/`                     | Our driving program, cockpit (`dashboard.py`, `web/`), models and tools                              |
+| `notebooks/mini_av/STATE_MACHINE.md`     | State table and diagram, kept in step with `decision.py`                                             |
+| `STORAGE.md`                             | USB stick setup: images on the stick, code and models on the SD card                                 |
+| `scripts/`                               | Cockpit service, emergency stop, camera repair and setup, the submission ZIP (`build_submission.sh`) |
+| `jetbot/`, `docker/`, other `notebooks/` | NVIDIA upstream, used as is; only in the git repository, not in the ZIP                              |

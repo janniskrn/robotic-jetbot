@@ -79,7 +79,7 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 - Analysis, explanations, plans, and suggestions are fine. Writing or changing code or notebooks for a task needs the user's approval first.
 - Propose the approach, wait for a clear "go", then implement only what was approved.
 - Coding policy from the guide: reuse existing notebooks as building blocks only. Steering, speed control, avoidance, recovery, intersection, state machine, cruise control, and parking logic must be team-written.
-- **All decisions are logged in `DECISIONS.md`.** Read it before proposing anything. The latest session handover is `HANDOVER.md`. Add every new decision there (keep it compact) and never contradict a decided entry without asking.
+- **Decisions are recorded in commit messages** (what was decided and why, with the test result), and the reason for a value or a rule stands in the code comment. `DECISIONS.md` was removed on 2026-12-02; its last version is in git history (`git show aec36fd:DECISIONS.md`). The latest session handover is `HANDOVER.md`. Never contradict an earlier decision without asking.
 
 ### 6.1 How We Work: Step by Step
 
@@ -97,8 +97,7 @@ Code style:
 - Short functions, clear names, a short comment where the "why" is not obvious. No clever tricks.
 - Follow best practices (clean structure, no magic numbers hidden in code: put tuning values as named constants at the top).
 - Keep perception, decision, and control clearly separated (required for the final program).
-- Comments say what and why in one line; the history of a value (runs, dates, counts) goes into `DECISIONS.md`,
-  and the comment keeps only its ID (for example `ARC1`).
+- Comments say what and why in one line, without decision IDs; the history of a value (runs, dates, counts) goes into the commit message.
 - Remove code that a decision switched off, instead of keeping it behind a zero constant.
 - A refactor keeps the behavior: check it with the offline checks and an old-vs-new replay on the logged runs.
 - For every change, be ready to explain: problem → design → code change → test → result.
@@ -111,7 +110,7 @@ Code style:
 | `notebooks/mini_av/tools/` | Labeling, training, TensorRT, replay, run analysis, motion tests, cup survey; run as `python3 tools/<name>.py` from `notebooks/mini_av` |
 | `notebooks/mini_av/STATE_MACHINE.md` | State table and diagram; change it together with `decision.py` |
 | `notebooks/mini_av/dashboard.py`, `cockpit.py`, `streamer.py`, `overlay_worker.py`, `web/` | Web cockpit on port 8080, the entry point for every run and test (6.1c): HTTP server, robot side, MJPEG video, overlay process, page. Runs always as the systemd service `jetbot-cockpit` (`scripts/jetbot-cockpit.service`, installed with `scripts/install_cockpit_service.sh`; log `journalctl -u jetbot-cockpit`); it owns the camera, so stop it (`sudo systemctl stop jetbot-cockpit`) before a notebook or script uses the camera, and start it again afterwards |
-| `PLAN.md`, `DECISIONS.md`, `HANDOVER.md`, `STORAGE.md` | Plan, decision log, latest handover, storage rules |
+| `PLAN.md`, `HANDOVER.md`, `STORAGE.md` | Plan, latest handover, storage rules |
 | `guide/` | Course material: project guides, `GOAL.md`, `WEEKLY.md` |
 | `presentation/`, `diagrams/`, `design/`, `results/` | Presentations, diagrams, the look, result tables |
 | `scripts/` | `stop_robot.sh` (the cockpit comes back idle after it), cockpit service files, `restart_camera.sh`, `archify.sh`, camera setup |
@@ -179,11 +178,11 @@ Every week ends with a demonstration of that week's tasks.
 ## 9. Battery
 
 - Before any session that drives the motors, check the battery: `python3 ~/jetbot/notebooks/mini_av/battery.py`. Do not start below 11.4 V at rest (about 50 %), and check again between sessions.
-- The robot browned out on 2026-09-20 after about 4 minutes of driving from 68 %. See the incident in `DECISIONS.md`.
+- The robot browned out on 2026-09-20 after about 4 minutes of driving from 68 %.
 
 ## 9b. Driving Safety
 
-- Never run a training or any other heavy job while the robot drives: low memory froze the camera and the robot drove blind into a chair (2026-09-20, `DECISIONS.md`).
+- Never run a training or any other heavy job while the robot drives: low memory froze the camera and the robot drove blind into a chair (2026-09-20).
 - The cockpit service keeps the models in memory (about 2 GB): stop it (`sudo systemctl stop jetbot-cockpit`) before a training, a TensorRT conversion or a diagram render, and start it again afterwards.
 - Every program that drives the motors needs: battery guard, camera watchdog (stop after 0.5 s without a new frame), stop on Ctrl-C, motors stopped in `finally`.
 - Emergency stop: `~/jetbot/scripts/stop_robot.sh`. Stop driving scripts with Ctrl-C (`pkill -INT`), never with a plain kill.

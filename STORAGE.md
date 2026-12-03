@@ -97,10 +97,6 @@ df -h / /home/jetbot/usb                                     # free space
 - Keep the 4 GB swapfile (`/swfile`); training needs it with 4 GB RAM.
 - Docker images (~4.6 GB) are both in use by the running containers (`jetbot_jupyter`, `jetbot_display`). Do not prune them.
 
-## Housekeeping
-
-- Claude Code keeps every downloaded version (~220 MB each) in `~/.local/share/claude/versions/`. Delete all except the one `readlink -f $(which claude)` points to.
-
 ## Backup
 
 Before the migration on 2026-09-16, the collision-avoidance dataset, `dataset.zip`, `best_model.pth`, and `best_model_resnet18.pth` were copied to `/home/jetbot/usb/backup/2026-09-16/collision_avoidance/` and checked with sha256.
