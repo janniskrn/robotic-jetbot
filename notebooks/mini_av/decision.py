@@ -7,16 +7,16 @@ the Decision object holds what control.py needs to turn that state into wheel sp
 This module never computes a wheel speed. The full table of entry and exit conditions and the diagram are in
 STATE_MACHINE.md (keep it in step with this file).
 
-States, highest priority first:
-    HALT                the run ends: recovery failed, a cup in the way of the swerve, parking done or failed
-    OBSTACLE_AVOIDANCE  a cup close ahead: swerve around it on the inside of the oval (AVOID_PHASES)
-    LINE_RECOVERY       the lane is lost: find_lane.py looks for it, drive.py runs it
-    ROAD_RECOVERY       after the swerve: steer onto the lane until it is centered and aligned
-    LEAVE_PARKING       a run started in the lot: back out into the lane, turn onto it (LEAVE_PHASES)
-    PARKING             armed and the lot near: on until beside it, turn to it, drive in, stop (PARK_PHASES)
-    STOP                stop_only mode: wait in front of the cup until it is gone
-    SLOW_DOWN           sharp curve, a cup ahead, or the lot ahead while armed: lane following with the speed capped
-    ROAD_FOLLOWING      normal lane following
+States by priority (1 = highest, as in STATE_MACHINE.md; within update_driving a close cup is checked before the lot):
+    1 HALT                the run ends: recovery failed, a cup in the way of the swerve, parking done or failed
+    2 OBSTACLE_AVOIDANCE  a cup close ahead: swerve around it on the inside of the oval (AVOID_PHASES)
+    2 LINE_RECOVERY       the lane is lost: find_lane.py looks for it, drive.py runs it
+    2 ROAD_RECOVERY       after the swerve: steer onto the lane until it is centered and aligned
+    3 STOP                stop_only mode: wait in front of the cup until it is gone
+    3 PARKING             armed and the lot near: on until beside it, turn to it, drive in, stop (PARK_PHASES)
+    3 LEAVE_PARKING       a run started in the lot: back out into the lane, turn onto it (LEAVE_PHASES)
+    4 SLOW_DOWN           sharp curve, a cup ahead, or the lot ahead while armed: lane following with the speed capped
+    5 ROAD_FOLLOWING      normal lane following
 Planned: TURN_LEFT / TURN_RIGHT (intersection + sign), STOP for a STOP sign.
 
 Transitions in short:
