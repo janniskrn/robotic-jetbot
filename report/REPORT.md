@@ -9,24 +9,24 @@ date: "Robotics, JCFS, Prof. Ryu KiL Hyen, 2026-12-07"
 
 # 1. Project Objectives
 
-The goal of the project was a small autonomous vehicle on a taped course: a Waveshare JetBot that follows a lane,
-reacts to obstacles and parks, with all decisions made by our own program.
+In this project we turned a Waveshare JetBot into a small autonomous vehicle. The robot drives on a taped course,
+follows the lane, goes around obstacles and parks, and every decision on the way is made by our own program.
 
-We set the scope of our version to four of the course tasks:
+Our course is an oval of two parallel blue tape lines on a light floor, with a straight, a long gentle curve, a
+second straight and a sharp curve. The obstacles are white paper cups with a red tape band, and beside one straight
+there is a parking lot taped in yellow, with a "P" at its far end.
 
-- **Adaptive road following (Task 1):** stable steering through our own control layer, faster on straights and
-  slower in sharp curves.
-- **Collision avoidance with recovery (Task 2):** drive around a cup in the lane and return to the lane without
-  manual help (`ROAD_FOLLOWING -> OBSTACLE_AVOIDANCE -> ROAD_RECOVERY -> ROAD_FOLLOWING`).
-- **Parking (Task 5):** park in a marked lot and drive out of it again, in both driving directions.
-- **State machine (Task 6):** one program with explicit states, each with entry condition, action, exit condition
-  and priority.
+From the tasks in the project guide we worked on four:
+
+- Task 1, adaptive road following: stable steering with our own control layer, faster on the straights and slower
+  in the sharp curve.
+- Task 2, collision avoidance: drive around a cup in the lane and get back into the lane without manual help
+  (`ROAD_FOLLOWING -> OBSTACLE_AVOIDANCE -> ROAD_RECOVERY -> ROAD_FOLLOWING`).
+- Task 5, parking: park in the lot and drive out of it again, in both driving directions.
+- Task 6, state machine: one program with explicit states, each with an entry condition, an action, an exit
+  condition and a priority.
 
 Traffic signs, intersections and adaptive cruise control (Tasks 3, 4 and 7) are not part of this version.
-
-The course is an oval of two parallel blue tape lines on a light floor: a straight, a long gentle curve, a second
-straight and a sharp curve. Obstacles are white paper cups with a red tape band. The parking lot is taped in yellow
-beside one straight, with a "P" at its far end.
 
 ![The track from above](images/track.jpg)
 
@@ -49,8 +49,9 @@ beside one straight, with a "P" at its far end.
 | TensorRT, torch2trt | 7.1 |
 | OpenCV, NumPy | 4.1.1, 1.19.4 |
 
-Everything runs in the stock container on the robot. We added no packages. The NVIDIA example notebooks served as
-building blocks for camera access and model training. The driving logic is our own.
+Everything runs in the stock container on the robot, and we did not install any extra packages. From the NVIDIA
+example notebooks we reused the camera access and the training code as building blocks. The driving logic itself
+(steering, speed, avoidance, recovery, parking and the state machine) we wrote ourselves.
 
 # 3. System Architecture
 
@@ -58,53 +59,54 @@ The program has three layers. Each layer has one job, and only the control loop 
 
 ![System architecture](images/fig_architecture.png)
 
-- **Perception** (`perception.py`) turns a camera frame into a set of numbers: where the lane is, how sharp the
-  curve ahead is, whether a cup or the parking lot is in view, and where exactly.
-- **Decision** (`decision.py`) is the state machine. It reads these numbers and picks one state per frame.
-- **Control** (`control.py`) turns the state into two wheel speeds.
-- **The loop** (`drive.py`) runs these three steps once per camera frame, at about 20 Hz, and stops the motors when
-  the battery is low or the camera freezes.
+- Perception (`perception.py`) turns a camera frame into numbers: where the lane is, how sharp the curve ahead is,
+  whether a cup or the parking lot is in view, and where exactly.
+- Decision (`decision.py`) is the state machine. It reads these numbers and picks one state per frame.
+- Control (`control.py`) turns the state into two wheel speeds.
+- The loop (`drive.py`) runs these three steps once per camera frame, at about 20 Hz, and stops the motors when the
+  battery is low or the camera freezes.
 
-A key design rule of our project: **the models recognize, the color masks measure.** A neural network tells us
-*what* is in the image (a lane, a cup, the lot). A simple color mask on the tape or the cup band tells us *where*
-it is, with exact pixel geometry. The decision layer works with both. We arrived at this rule through a failure,
-described in section 5.3.
+Inside perception we follow one rule, which we only found after a failure with the cup distance (section 5.3):
+the models recognize, the color masks measure. A neural network tells us *what* is in the image (a lane, a cup,
+the lot), and a simple color mask on the tape or on the cup band tells us *where* it is, with exact pixel geometry.
+The decision layer uses both.
 
-The **web cockpit** runs on the robot as a service and is the entry point for every run and test. In the browser it
-shows the live camera image with an overlay of what the robot detects (lane lines, cup band, lot tape), the current
-state and phase, the model outputs, the wheel speeds and the reason a run ended. Runs and motion tests are started
-and stopped there.
+The web cockpit runs on the robot as a service, and we start and stop every run and every test from it. In the
+browser it shows the live camera image with an overlay of what the robot detects (lane lines, cup band, lot tape),
+the current state and phase, the model outputs, the wheel speeds and the reason why a run ended.
 
 ![The web cockpit during a run](images/cockpit.png)
 
 # 4. Our Approach
 
-We had no fixed design at the start. We built the robot in small steps and let the track tell us what to change
-next. Almost every change in the project went through the same cycle:
+At the start we had no fixed design. We built the robot in small steps, and most of the time the track showed us
+what to change next. Almost every change went through the same cycle:
 
 ![Our working cycle](images/fig_approach.png)
 
-1. **Observe:** We watched the robot on the track and noted what went wrong, for example "after avoiding the cup
-   it drives along the edge of the lane" or "it turns about 100 degrees instead of 90".
-2. **Explain:** In the cockpit, the run logs and the saved camera frames we looked for the reason: what the robot
-   saw at that moment, which state and phase it was in, and which value triggered the decision.
-3. **Change:** One small change at a time. Before it went to the track, an offline check replayed logged runs and
-   frames through the decision and control code (157 checks at the end).
-4. **Test:** A new run on the track.
-5. **Rate:** We kept the change if the robot drove better. Otherwise we reverted it.
+1. Observe. We watched the robot on the track and wrote down what went wrong, for example "after the cup it drives
+   along the edge of the lane" or "it turns about 100 degrees instead of 90".
+2. Explain. In the cockpit, the run logs and the saved camera frames we looked for the reason: what did the robot
+   see at that moment, which state and phase was it in, and which value triggered the decision?
+3. Change. Only one small change at a time. Before it went to the track, an offline check replayed logged runs and
+   frames through the decision and control code (157 checks at the end of the project).
+4. Test, with a new run on the track.
+5. Rate. If the robot drove better we kept the change, otherwise we reverted it.
 
-The cockpit was the turning point in this cycle. Watching the robot from the outside tells you *that* something goes
-wrong, but rarely *why*. Only when we could see the robot's view, its detections and its state side by side did we
-understand how the code runs and when it draws which conclusion.
+For a long time the second step was the hard one. From outside you can see *that* the robot does something wrong,
+but almost never *why*. This changed when we built the cockpit. Once we had the robot's view, its detections and its
+state next to each other on one screen, we started to really understand how our own code runs and at which moment
+it draws which conclusion, and from then on most of our improvements came out of the cockpit.
 
-One example: during the obstacle maneuver the robot sometimes drove off uncontrolled across the floor. In the
-cockpit we saw that for a short moment it detected the tape line on the *other* side of the floor as its lane and
-turned toward it. While the robot is still curving away from its own lane, any line ahead belongs to some other
-part of the track. The fix was a rule: the curve around the cup must first turn back about 90 degrees before a line
-in view may end it.
+A good example is a bug we had for a while in the obstacle maneuver. Sometimes the robot did not come back to its
+lane after the cup and drove off diagonally across the floor instead. On the track this looked random. In the
+cockpit we saw that for a short moment it had detected the tape line on the other side of the floor as its own lane
+and turned toward it. While the robot is still curving away from its lane, any line in front of it belongs to some
+other part of the track, so we added a rule: the arc around the cup must first turn back by about 90 degrees before
+a line in view may end it.
 
-When two solutions were possible, we usually took the simpler one, and we preferred a measurement over a guess.
-Several of our better results came from removing logic (sections 5.2 and 5.4).
+When two solutions were possible we usually took the simpler one, and we trusted a measurement more than a guess.
+Some of our best results actually came from removing logic again (sections 5.2 and 5.4).
 
 # 5. Implementation
 
@@ -119,22 +121,24 @@ Four ResNet18 networks run on every frame (the park model only when yellow tape 
 | obstacle | cup visible, row and x of the cup | cup found in 96-99 % of frames up to 50 cm; 0.4 % false alarms |
 | park | lot visible, row and x of the lot | 0 false lots; 83 of 86 lot frames found |
 
-**Data and labels.** We recorded our own driving sessions on the track. The labels came from the color masks: the
-blue tape mask gives the lane center and the curvature, the red mask gives the cup band, the yellow mask the lot.
-We checked the masks on review sheets by eye. This gave us thousands of labeled frames without hand labeling.
+We recorded our own driving sessions on the track and did not label a single frame by hand. The labels come from
+the color masks: the blue tape mask gives the lane center and the curvature, the red mask gives the cup band and
+the yellow mask gives the lot. We checked the masks by eye on review sheets, and in this way we got thousands of
+labeled frames.
 
-**Validation.** Whole recording sessions were held out for validation, never random single frames. Neighboring
-frames look almost the same, so a random split would make a model look better than it is.
+For validation we held out whole recording sessions and never random single frames. Neighboring frames look almost
+the same, so with a random split the model would partly be tested on frames it has already seen (data leakage),
+and it would look better than it is.
 
-**Speed on the robot.** Every model is converted to TensorRT. The lane model went from 66 ms per frame (PyTorch) to
-10.6 ms with the same outputs.
+On the robot every model runs as a TensorRT engine. For the lane model this brought the time per frame from 66 ms
+in PyTorch down to 10.6 ms, with the same outputs.
 
 ![Robot view: (a) the lane, (b) a cup with its red band, (c) the parking lot, (d) the yellow mask of (c)](images/fig_robot_view.png)
 
 ## 5.2 Adaptive Road Following (Task 1)
 
-The robot steers toward the lane center at a fixed lookahead row. The steering is a PD controller with two
-additions:
+The robot steers toward the lane center at a fixed lookahead row. The steering is a PD controller with gain
+scheduling and a curve feedforward:
 
 ```
 steering = schedule * (KP * lane_x + clamp(KD * d(lane_x)/dt, -0.04, 0.04)) + feedforward
@@ -142,89 +146,92 @@ schedule = 0.32 / speed        (for speeds above 0.32)
 speed    = min(curve speed, steering speed)
 ```
 
-- **PD control** (KP 0.15, KD 0.06): P steers toward the center, D damps the swing.
-- **Gain scheduling:** at higher speed the same correction moves the robot further before the next frame, so the
-  gains shrink with speed.
-- **Curve feedforward:** in a curve the robot needs a constant turn. The curve model supplies it: a base turn into
+- The P term (KP 0.15) steers toward the center, the D term (KD 0.06) damps the swing.
+- Gain scheduling: at a higher speed the same correction moves the robot further before the next frame arrives, so
+  the gains get smaller with speed.
+- Curve feedforward: in a curve the robot needs a constant turn. The curve model supplies it as a base turn into
   the curve, weighted by the probability of "gentle" and "sharp", in the direction the model reports.
-- **Speed by curvature:** the curve model's probabilities blend the speeds 0.40 (straight), 0.35 (gentle) and 0.31
-  (sharp). The robot also stays slow while it still steers hard.
+- Speed by curvature: the probabilities of the curve model blend the speeds 0.40 (straight), 0.35 (gentle) and 0.31
+  (sharp), and the robot also stays slow while it still steers hard.
 
-What we tried and dropped:
+This version is the result of several attempts. Our first idea was a full PID controller with a filter on the lane
+position to smooth the steering. With it the robot swung with a growing amplitude. We checked the lane model first,
+but the color mask on the same frames showed that the model measured correctly. The real cause was the delay that the smoothing and the integral term added to the loop, so we
+went back to plain PD.
 
-- **PID with smoothing.** We added an integral term and a filter on the lane position. The robot swung with
-  growing amplitude. The color mask on the same frames showed that the model measured correctly. The cause was the
-  delay that smoothing and the integral added to the loop. We went back to plain PD.
-- **Curve direction from `lane_x`.** In the sharp curve `lane_x` was sometimes close to zero and flipped its
-  sign, so the feedforward steered the wrong way. We retrained the curve model with five classes, so the direction
-  now comes from perception.
-- **Late wobble.** The robot wobbled out of curves. The logs showed that the D term made short peaks of up to
-  0.11, about twice the P term, exactly in those moments. A cap of 0.04 on the D term reduced the worst swing after
-  a maneuver from 0.57 to 0.29. Three further steering changes (a longer D window, a fading feedforward, a minimum
-  wheel speed) were tested on the track and reverted.
+The direction of the feedforward caused the next problem. At first we took it from the sign of `lane_x`, but in the
+sharp curve `lane_x` was sometimes close to zero and flipped its sign, and then the feedforward steered the wrong
+way. We retrained the curve model with five classes, so the direction now comes from perception.
+
+The last thing we worked on was a wobble when the robot came out of a curve or a maneuver. In the logs we saw that
+exactly in these moments the D term made short peaks of up to 0.11, about twice as large as the P term. A cap of
+0.04 on the D term brought the worst swing after a maneuver down from 0.57 to 0.29. We also tested three other
+steering changes on the track (a longer D window, a feedforward that fades out, a minimum wheel speed), but none of
+them helped, and we reverted all three.
 
 ## 5.3 Obstacle Avoidance and Recovery (Task 2)
 
-**Detecting the cup.** The obstacle model decides whether a cup is there. The distance comes from the red band:
+The obstacle model decides whether a cup is there. The distance comes from the size of the red band:
 
 ```
 distance_cm = 405 / sqrt(band_area_in_pixels)
 ```
 
-At first we took the distance from the model. When people stood behind the cup at the end of the straight, the
-model was wrong by up to 28 image rows, and the robot started the maneuver half a meter too early. Four
-maneuvers failed that way. The model had been trained on mask labels and had partly learned the background.
-Since then the model recognizes and the mask measures.
+This was not our first solution. At first the model also gave the distance, and this worked until people stood
+behind the cup at the end of the straight. Then the model was wrong by up to 28 image rows, the robot started the
+maneuver about half a meter too early, and four maneuvers failed. The model had been trained on mask labels and had
+partly learned the background as well. Since then the model only recognizes the cup and the mask measures it.
 
-The constant 405 was measured by the robot itself, without a ruler: it started touching a cup, backed away in
-short pulses and saved a frame at every stop. 139 stops at 5 places gave the scale.
+We did not measure the constant 405 with a ruler, the robot calibrated it itself. It started touching a cup, backed
+away in short pulses and saved a frame at every stop. From 139 stops at 5 places on the track we got the scale
+(an empirical calibration of the inverse-square-root relation between band area and distance).
 
-**The maneuver.** Without wheel encoders, the robot cannot know how far it turned or drove. We first used timed
-moves. They failed: at the slow wheel speeds of a turn in place the turn rate varied by about 25 %, and in one run the
-turns came out at about 130 degrees instead of the planned angle. Our first camera-based version ended the phases on the angle of the
-lane tape, which only worked on the straight where we had tuned it. Now every phase ends on a mark that refers to
-the cup or the lane border:
+The maneuver itself was harder, because without wheel encoders the robot cannot measure how far it turned or drove. Our first version used timed moves, and they did
+not work: at the slow wheel speeds of a turn in place the turn rate varied by about 25 %, and in one run the turns
+came out at about 130 degrees instead of the planned angle. The second version ended the phases on the angle of
+the lane tape, which only worked on the straight where we had tuned it. In the final version every phase ends on a
+mark that refers to the cup or to the lane border:
 
 ![The swerve around a cup](images/fig_avoidance.png)
 
-1. **brake** when the cup in the lane is 28 cm away,
-2. **turn out** in place until the cup has left the image sideways,
-3. **arc** around the cup until the lane border has been crossed and the far border comes near,
-4. **turn in** until the lane is found again,
-5. **ROAD_RECOVERY** steers back to the lane center, then lane following takes over.
+1. brake when the cup in the lane is 28 cm away,
+2. turn out in place until the cup has left the image sideways,
+3. arc around the cup until the lane border has been crossed and the far border comes near,
+4. turn in until the lane is found again,
+5. ROAD_RECOVERY steers back to the lane center, and then lane following takes over.
 
 In a curve the robot always passes on the inside of that curve. The point where it turns back in depends on the
-angle at which it crosses the lane border: a steep crossing turns in earlier, a flat one later. We found this
-from the logs after the robot ended up too far on some straights and too short on others.
+angle at which it crossed the lane border: after a steep crossing it turns in earlier, after a flat one later. We
+found this in the logs, after the robot had ended up too far out on some straights and too short on others.
 
-**Losing the lane.** If the lane is lost anyway, `LINE_RECOVERY` searches in three stages, from quick to thorough:
-undo the last 1.5 s of wheel commands, sweep about 100 degrees to each side, then a full turn in small steps.
-To accept a lane, the robot reads the whole floor area of the image (`situation.py`) and checks that it is really
-inside a lane, not looking at a distant line.
+If the lane is lost anyway, `LINE_RECOVERY` searches in three stages, from quick to thorough. It first undoes the
+last 1.5 s of wheel commands, then sweeps about 100 degrees to each side, and at last makes a full turn in small
+steps. Before it accepts a lane, the robot reads the whole floor area of the image (`situation.py`) and checks that
+it is really inside a lane and not just looking at a line far away.
 
 ## 5.4 Parking (Task 5)
 
-**Finding the lot.** A yellow mask finds the tape by its contrast to the floor around it. A fixed color threshold
-took sunlit floor and wooden chair legs for tape. The park model then decides whether the yellow shape really is
-the lot, and the mask gives its exact position. Parking is armed with a cockpit button ("Park at next lot"). The
-robot then parks at the next lot it sees.
+To find the lot, a yellow mask looks for tape that is brighter and more yellow than the floor around it. We first
+used a fixed color threshold, but it took sunlit floor and wooden chair legs for tape. The park model now decides
+whether the yellow shape really is the lot, and the mask gives its exact position. Parking is armed with a button in
+the cockpit ("Park at next lot"), and the robot then parks at the next lot it sees.
 
-**The sequence.** Each phase again ends on a camera mark:
+Like in the obstacle maneuver, each phase ends on a camera mark:
 
-- **Parking:** pass beside the lot with lane following, brake, turn toward the lot in one move, a small
-  adjustment if the lane line behind it is more than 5 degrees off square, drive in while holding the heading,
-  stop when the top of the "P" reaches a fixed image row.
-- **Leaving:** back out straight, steered on the angle of the lane line, square up to it, turn onto the lane
-  (slower once the lane comes into view), small corrections until lane following takes over.
+- Parking: pass beside the lot with lane following, brake, turn toward the lot in one move, make a small adjustment
+  if the lane line behind it is more than 5 degrees off square, drive in while holding the heading, and stop when
+  the top of the "P" reaches a fixed image row.
+- Leaving: back out straight, steered on the angle of the lane line, square up to it, turn onto the lane (slower
+  once the lane comes into view), and make small corrections until lane following takes over.
 
 ![Parking (P1-P4) and leaving (L1-L4) in the robot's own camera frames](images/fig_parking.png)
 
-The stop row came from a simple idea: we placed the robot by hand in the ideal parked position and took the image
-row of the "P" in that frame as the target.
+For the stop row we placed the robot by hand in the perfect parked position and took the image row of the "P" in
+that frame as the target.
 
-Our first version had a long correction routine after the turn (turn back, shift, turn again). It made parking
-slow and unpredictable. We replaced it with one steady turn plus a small adjustment, and parking became more precise
-and more reliable.
+Our first version had a long correction routine after the turn into the lot (turn back, shift, turn again). It made
+parking slow and hard to predict. We replaced it with one steady turn plus the small adjustment, and after that the
+robot parked more precisely and more reliably than before.
 
 ## 5.5 State Machine (Task 6)
 
@@ -242,29 +249,29 @@ and more reliable.
 | SLOW_DOWN | 4 | sharp curve, cup ahead within 65 cm, or lot seen while armed | lane following at the low speed | condition gone -> ROAD_FOLLOWING |
 | ROAD_FOLLOWING | 5 | start, or a maneuver finished | PD steering, speed by curvature | entry of another state |
 
-- One handler per frame: only the code of the current state runs.
-- Long states are sequences of phases. Each phase ends on a camera mark and has a time limit. If the mark never
-  comes, the robot searches for the lane or stops. It never keeps driving on a guess.
-- The full table and diagram are in `STATE_MACHINE.md`, kept in step with `decision.py`.
+In every frame only the handler of the current state runs. The longer states are sequences of phases, and each
+phase ends on a camera mark and has a time limit. If the mark never comes, the robot searches for the lane or stops,
+so it never keeps driving on a guess. The full table and the diagram are also in `STATE_MACHINE.md`, which we kept
+in step with `decision.py`.
 
 ## 5.6 Safety
 
-Two early incidents shaped our safety rules:
+Two incidents early in the project shaped our safety rules. In the first one the robot drove 47 s on a frozen camera
+image into a chair, because a training job was using up the memory at the same time. Since then a camera watchdog
+stops the motors after 0.5 s without a new frame, and nothing heavy runs while the robot drives. In the second one
+the Jetson lost power after about four minutes of driving and turning in place, because the battery voltage sagged
+under the motor load. Since then a battery guard refuses to start below 11.4 V and stops the robot below 10.8 V
+under load.
 
-- The robot drove 47 s on a frozen camera image into a chair, while a training job used up the memory. Since then
-  a camera watchdog stops the motors after 0.5 s without a new frame, and nothing heavy runs while the robot
-  drives.
-- The Jetson lost power after about four minutes of driving and turning in place: the battery voltage sagged
-  under motor load. Since then a battery guard refuses to start below 11.4 V and stops below 10.8 V under
-  load.
-
-Every program that moves the motors stops them on Ctrl-C and on any error. The STOP button (also Space or Esc)
-stops the robot at once.
+Every program that moves the motors also stops them on Ctrl-C and on any error, and the STOP button in the cockpit
+(or Space or Esc) stops the robot at once.
 
 # 6. Experimental Results
 
-**Task 1: road following.** 60-second runs in both directions. The baseline is the stock JetBot approach: plain P
-steering at a constant speed.
+## Task 1: Road following
+
+We compared 60-second runs in both directions. The baseline is the stock JetBot approach, plain P steering at a
+constant speed.
 
 | Run | Steering | Direction | Driven | Wobble (std of `lane_x`) | Mean speed |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -274,49 +281,59 @@ steering at a constant speed.
 | ours, adaptive | PD + feedforward + speed by curvature | ccw | 60 s, time up | 0.088 | 0.37 |
 | ours, adaptive | PD + feedforward + speed by curvature | cw | 60 s, time up | 0.099 | 0.37 |
 
-With the curve model the robot drove the full minute in both directions. It drove at about 0.38 on the straights
-and 0.33-0.34 in the sharp curve. Without it, the robot lost the lane in the sharp counterclockwise curve. In
-later runs the cap on the D term reduced the wobble after curves and maneuvers further (section 5.2).
+With the curve model our robot drove the full minute in
+both directions, at about 0.38 on the straights and 0.33-0.34 in the sharp curve, while the version without the
+curve model lost the lane in the sharp counterclockwise curve after 10.9 s. In later runs the cap on the D term
+reduced the wobble after curves and maneuvers further (section 5.2).
 
-**Task 2: obstacle avoidance.**
+## Task 2: Obstacle avoidance
 
-| Stage | Result |
+| Version | Maneuvers back on the lane |
 | :--- | :--- |
-| distance from the model, phases ended on the lane tape | 5 of 9 maneuvers back on the lane |
+| distance from the model, phases ended on the lane tape | 5 of 9 |
 | distance from the band size, phases ended on the cup | 14 of 18 |
-| final version (turn-in by crossing angle), three runs with 3 cups each, both directions | 21 of 21 |
+| final version (turn-in by crossing angle), three runs with three cups on the track, both directions | 21 of 21 |
 
-**Task 5: parking.** In our final tests the robot parks precisely and reliably inside the lot and drives out of it
-again, in both driving directions, without help.
+In the final runs the robot swerved 7 times per run and came back onto the lane every time without help.
+
+## Task 5: Parking
+
+In our final tests the robot parks precisely and reliably inside the lot and drives out of it again, in both
+driving directions and without help.
 
 ![The robot parked in the lot](images/parked.jpg)
 
-**Task 6: state machine.** All tested behaviors run in one program with nine states. A full cycle works from the
-cockpit: leave the lot, drive laps, park at the next lot.
+## Task 6: State machine
+
+All the behaviors above run in one program with nine states. From the cockpit a full cycle works: leave the lot,
+drive laps, and park at the next lot.
 
 # 7. Conclusions
 
-What we take away from the project:
+The most important step in our project was the cockpit. Before it, we mostly guessed why the robot did something.
+After it, we could see what the robot saw and which state it was in, and most of our real progress came from there.
 
-- Seeing what the robot sees was the key. Most of our real progress came after we built the cockpit. Showing
-  the camera view, the detections and the state together let us see why the robot acted as it did.
-- Models recognize, measurements decide. A network is good at "is there a cup". A color mask is better at
-  "how far and where exactly". Splitting the two made the robot predictable.
-- Without encoders, the camera is the sensor for motion. Timed moves were never reliable. Every maneuver now
-  ends on something visible: a cup leaving the image, a tape line becoming horizontal, the "P" reaching a row.
-- Simple solutions held up better. Plain PD beat PID with smoothing. One turn plus a small adjustment beat a
-  long correction routine for parking.
-- Measure before changing. Replaying logged runs offline caught mistakes before they reached the track, for
-  example a retrained lane model with a constant offset that would have pulled the robot to one side.
+The second lesson is the split between models and measurements. A network is good at answering "is there a cup?",
+but a color mask is better at "how far away, and where exactly?". The cup distance error in section 5.3 is what
+taught us this.
 
-Limits of this version: the color masks depend on the light, and the lot tape was hardest to see in dim evening
-light. The wobble after curves is smaller but not gone. Traffic signs, intersections and cruise control were not
-in our scope.
+Because the robot has no encoders, the camera also had to be our motion sensor. Timed moves were never reliable, so
+in the end every maneuver ends on something visible: a cup leaving the image, a tape line becoming horizontal, the
+"P" reaching a row.
+
+Several times the simpler solution won. Plain PD worked better than PID with smoothing, and one
+turn plus a small adjustment worked better than a long correction routine for parking. The offline replay of logged
+runs saved us from several mistakes before they reached the track, for example from a retrained lane model with a
+constant offset that would have pulled the robot to one side.
+
+This version still has limits. The color masks depend on the light, and in dim evening light the lot tape was the
+hardest to see. The wobble after curves is smaller, but it is not gone.
 
 # 8. Individual Contribution Statement
 
-Niklas Jannis Korn and Aleksandr Avdeev worked on the whole project together. We did not split it into separate
-parts: we planned, drove, tested and evaluated in joint sessions at the track. This covers all areas:
+Niklas Jannis Korn and Aleksandr Avdeev worked on the whole project together. We did not divide it into separate
+parts, so there were no tasks that only one of us was responsible for: we planned, drove, tested and evaluated in
+joint sessions at the track. Both of us were responsible for all of these areas:
 
 - planning, the architecture and the state machine
 - recording data, labeling with the color masks and training the four models
@@ -324,5 +341,6 @@ parts: we planned, drove, tested and evaluated in joint sessions at the track. T
 - the web cockpit, the safety functions and the offline checks
 - the track tests and their analysis, the weekly presentations and this report
 
-Both of us know the whole system and can explain every part of it. We used an AI coding assistant to help write
-the code. The ideas, the observations on the track, the design decisions, the tests and their evaluation are ours.
+Because we did everything together, both of us know the whole system and can explain every part of it. We used an
+AI coding assistant to help write the code. The ideas, the observations on the track, the design decisions, the
+tests and their evaluation are ours.
