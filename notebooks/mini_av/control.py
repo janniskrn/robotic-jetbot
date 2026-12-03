@@ -85,7 +85,7 @@ class Controller(object):
             self.speed = limit_change(target, self.speed, config.SPEED_UP_RATE, config.SPEED_DOWN_RATE, dt)
         else:
             self.speed = config.BASELINE_SPEED  # the runs differ only in steering
-        return self.following_wheels()
+        return self.wheels()
 
     def hold(self, curve_probs, curve_dir, dt):
         """Returns (left, right) for a short gap without the lane (lane_x is not trained on such frames). In a curve
@@ -93,7 +93,7 @@ class Controller(object):
         turn = self.curve_turn(curve_probs, curve_dir)
         if turn != 0.0 and (self.steering * turn <= 0.0 or abs(self.steering) < abs(turn)):
             self.steering = limit_change(turn, self.steering, config.STEERING_RATE, config.STEERING_RATE, dt)
-        return self.following_wheels()
+        return self.wheels()
 
     def avoid(self, phase, side, elapsed):
         """Returns (left, right) for a swerve phase (decision.avoid_action); side: the pass side; elapsed: seconds in
@@ -166,13 +166,6 @@ class Controller(object):
         self.steering = config.RECOVER_TURN if side == 'left' else -config.RECOVER_TURN
         self.speed = config.RECOVER_SPEED
         return self.wheels()
-
-    def following_wheels(self):
-        """(left, right) for lane following: if the inner wheel would fall below WHEEL_MIN, both wheels go up by the
-        same amount, so the turn keeps its size and no wheel stalls (STEER6)"""
-        left, right = self.wheels()
-        lift = max(0.0, config.WHEEL_MIN - min(left, right))
-        return clamp(left + lift, -1.0, 1.0), clamp(right + lift, -1.0, 1.0)
 
     def wheels(self):
         """(left, right) wheel speeds from the current speed and steering"""
