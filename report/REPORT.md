@@ -28,7 +28,7 @@ From the tasks in the project guide we worked on four:
 
 Traffic signs, intersections and adaptive cruise control (Tasks 3, 4 and 7) are not part of this version.
 
-![The track from above](images/track.jpg)
+![Our track: the blue lane, three cups as obstacles and the yellow parking lot with its "P"](images/track.jpg)
 
 # 2. Hardware and Software Configuration
 
@@ -75,7 +75,7 @@ The web cockpit runs on the robot as a service, and we start and stop every run 
 browser it shows the live camera image with an overlay of what the robot detects (lane lines, cup band, lot tape),
 the current state and phase, the model outputs, the wheel speeds and the reason why a run ended.
 
-![The web cockpit during a run](images/cockpit.png)
+![The web cockpit during a run: the robot has just seen a cup 18 cm ahead and brakes (state OBSTACLE_AVOIDANCE, phase brake)](images/cockpit.png)
 
 # 4. Our Approach
 
