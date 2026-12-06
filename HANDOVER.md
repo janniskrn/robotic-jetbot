@@ -1,3 +1,63 @@
+# Handover (2026-12-05, final presentation)
+
+For the next Claude session. Read this, then `CLAUDE.md` (6.1b where what is). The older handover of
+2026-11-30 (parking) follows below this section and is unchanged.
+
+**The team wants fast progress and simple solutions. Do not start the next step without the user's go.**
+
+## Start here (2026-12-05): the final presentation, in progress
+
+The final submission guide is `JetBot_Project_Guide_Final (rev1).docx` in the repository root: PowerPoint slides
+with the demo video embedded, a Word report with the contribution statement, a source ZIP, the mp4 and a README.
+This session started on item 1, the PowerPoint deck.
+
+**What exists:**
+
+- `presentation/build_final.py` builds `presentation/final.pptx` (15 slides, 1280 x 720 px grid, about 5 MB). The
+  look is the locked Tape theme (`design/THEME.md`), the same as the weekly decks `week1`-`week5`. Every slide
+  has speaking notes in its notes field.
+- Sources: text and numbers from `report/REPORT.md` (the team's own history of changes, written in an interview),
+  figures from `report/images/fig_*.png` (white backgrounds are repainted in the slide's grey at build time), and
+  photos and cockpit screenshots from `pictures-finals/` (`track.jpg`, `jetbot.jpg`, `parked.jpg`,
+  `cockpit-cup.png`, `cockpit straight.png`).
+- Slides: 1 cover, 2 objectives, 3 hardware and software, 4 three layers one loop, 5 the cockpit showed us why,
+  6 four models, 7 Task 1 road following, 8 Task 2 avoidance, 9 line recovery, 10 parking, 11 state machine,
+  12 safety, 13 results, 14 demo, 15 conclusions and contribution.
+- Fonts: Arial Narrow (display) and Consolas (mono). Archivo Narrow cannot be embedded in a pptx; both fonts
+  come with Office.
+- The user's answers: the demo video comes later; photos from `pictures-finals/`; 12-15 slides; use `REPORT.md`
+  and anything else in the repository that fits.
+
+**Status:** built and checked by eye in a LibreOffice render (nothing overflows). The user has not reviewed
+or approved the slides yet. The next step is their feedback, then changes in `build_final.py`. Never edit
+`final.pptx` by hand: a rebuild overwrites it.
+
+**Build on another computer** (Python 3, from the repository root):
+
+```bash
+pip install python-pptx pillow
+python3 presentation/build_final.py
+```
+
+Preview without PowerPoint: `soffice --headless --convert-to pdf presentation/final.pptx`. LibreOffice has no
+Arial Narrow, so it uses Liberation Sans Narrow, which has the same widths.
+
+**Open:**
+
+1. **Demo video (slide 14):** a placeholder for now. `DEMO_VIDEO` at the top of `build_final.py` points to
+   `/home/jetbot/usb/videos/final_demo.mp4` on the robot (videos stay out of git, `STORAGE.md`). On another computer,
+   point that constant at the local mp4 and rebuild; the script embeds it with the track photo as the poster.
+   The video is also submitted on its own as an mp4.
+2. **The user's review** of the 15 slides: wording, order, and whether the state machine diagram (slide 11, small
+   labels) needs its own slide.
+3. **The other submission items:** the Word report (`report/REPORT.md` -> `pandoc REPORT.md -o REPORT.docx`;
+   its photo links still say `images/*.jpg`, but the photos are in `pictures-finals/`), the source and model ZIP
+   (models are gitignored in `notebooks/mini_av/models/`, so the ZIP has to be built on the robot), and the
+   README (done in commit `75e3ac9`).
+4. **Not ours to touch:** uncommitted changes in `notebooks/mini_av/` (config, drive, lane_mask, logger,
+   perception, motion_test, web, `tools/delay.py`) belong to another session's delay-test work. Leave them
+   alone.
+
 # Handover (2026-11-30, evening)
 
 For the next Claude session. Read this, then `CLAUDE.md` (6.1b where what is, 6.1c the cockpit is the entry point),
