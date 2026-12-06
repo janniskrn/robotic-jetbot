@@ -5,6 +5,13 @@ author:
   - Niklas Jannis Korn
   - Aleksandr Avdeev
 date: "Robotics, JCFS, Prof. Ryu KiL Hyen, 2026-12-07"
+header-includes:
+  - \usepackage{float}
+  - \floatplacement{figure}{!htbp}
+  - \renewcommand{\topfraction}{0.9}
+  - \renewcommand{\bottomfraction}{0.8}
+  - \renewcommand{\textfraction}{0.07}
+  - \renewcommand{\floatpagefraction}{0.8}
 ---
 
 # 1. Project Objectives
@@ -28,18 +35,18 @@ From the tasks in the project guide we worked on four:
 
 Traffic signs, intersections and adaptive cruise control (Tasks 3, 4 and 7) are not part of this version.
 
-![Our track: the blue lane, three cups as obstacles and the yellow parking lot with its "P"](images/track.jpg)
+![Our track: the blue lane, three cups as obstacles and the yellow parking lot with its "P"](images/track.jpg){width=75%}
 
 # 2. Hardware and Software Configuration
 
 | Part | Details |
-| :--- | :--- |
+| :--------- | :----------------------------------------------------------- |
 | Robot | Waveshare JetBot kit with Jetson Nano 4 GB; motor driver and INA219 battery monitor on I2C; no wheel encoders |
 | Camera | IMX219-160 wide angle on the CSI port, fixed mount, frames used at 224 x 224 pixels |
 | Battery | 3S lithium-ion pack (3 x 18650); driving only from 11.4 V at rest |
 | Network | Laptop and robot on the same Wi-Fi |
 
-![The JetBot](images/jetbot.jpg)
+![The JetBot](images/jetbot.jpg){width=45%}
 
 | Software | Version |
 | :--- | :--- |
@@ -57,7 +64,7 @@ example notebooks we reused the camera access and the training code as building 
 
 The program has three layers. Each layer has one job, and only the control loop writes to the motors.
 
-![System architecture](images/fig_architecture.png)
+![System architecture](images/fig_architecture.png){width=100%}
 
 - Perception (`perception.py`) turns a camera frame into numbers: where the lane is, how sharp the curve ahead is,
   whether a cup or the parking lot is in view, and where exactly.
@@ -75,14 +82,14 @@ The web cockpit runs on the robot as a service, and we start and stop every run 
 browser it shows the live camera image with an overlay of what the robot detects (lane lines, cup band, lot tape),
 the current state and phase, the model outputs, the wheel speeds and the reason why a run ended.
 
-![The web cockpit during a run: the robot has just seen a cup 18 cm ahead and brakes (state OBSTACLE_AVOIDANCE, phase brake)](images/cockpit.png)
+![The web cockpit during a run: the robot has just seen a cup 18 cm ahead and brakes (state OBSTACLE_AVOIDANCE, phase brake)](images/cockpit.png){width=100%}
 
 # 4. Our Approach
 
 At the start we had no fixed design. We built the robot in small steps, and most of the time the track showed us
 what to change next. Almost every change went through the same cycle:
 
-![Our working cycle](images/fig_approach.png)
+![Our working cycle](images/fig_approach.png){width=80%}
 
 1. Observe. We watched the robot on the track and wrote down what went wrong, for example "after the cup it drives
    along the edge of the lane" or "it turns about 100 degrees instead of 90".
@@ -115,7 +122,7 @@ Some of our best results actually came from removing logic again (sections 5.2 a
 Four ResNet18 networks run on every frame (the park model only when yellow tape is in view):
 
 | Model | Output | Result on held-out recordings |
-| :--- | :--- | :--- |
+| :------- | :----------------------------- | :----------------------------------- |
 | lane | lane visible, lane center `lane_x` (-1 left to 1 right) | lane visible correct in 99.6 % of frames; mean `lane_x` error 0.022 (about 2.5 pixels) |
 | curve | 5 classes: straight, gentle left/right, sharp left/right | 88.8 % accuracy; 1 of 188 curve frames called the wrong direction |
 | obstacle | cup visible, row and x of the cup | cup found in 96-99 % of frames up to 50 cm; 0.4 % false alarms |
@@ -133,7 +140,7 @@ and it would look better than it is.
 On the robot every model runs as a TensorRT engine. For the lane model this brought the time per frame from 66 ms
 in PyTorch down to 10.6 ms, with the same outputs.
 
-![Robot view: (a) the lane, (b) a cup with its red band, (c) the parking lot, (d) the yellow mask of (c)](images/fig_robot_view.png)
+![Robot view: (a) the lane, (b) a cup with its red band, (c) the parking lot, (d) the yellow mask of (c)](images/fig_robot_view.png){width=100%}
 
 ## 5.2 Adaptive Road Following (Task 1)
 
@@ -192,7 +199,7 @@ came out at about 130 degrees instead of the planned angle. The second version e
 the lane tape, which only worked on the straight where we had tuned it. In the final version every phase ends on a
 mark that refers to the cup or to the lane border:
 
-![The swerve around a cup](images/fig_avoidance.png)
+![The swerve around a cup](images/fig_avoidance.png){width=100%}
 
 1. brake when the cup in the lane is 28 cm away,
 2. turn out in place until the cup has left the image sideways,
@@ -224,7 +231,7 @@ Like in the obstacle maneuver, each phase ends on a camera mark:
 - Leaving: back out straight, steered on the angle of the lane line, square up to it, turn onto the lane (slower
   once the lane comes into view), and make small corrections until lane following takes over.
 
-![Parking (P1-P4) and leaving (L1-L4) in the robot's own camera frames](images/fig_parking.png)
+![Parking (P1-P4) and leaving (L1-L4) in the robot's own camera frames](images/fig_parking.png){width=85%}
 
 For the stop row we placed the robot by hand in the perfect parked position and took the image row of the "P" in
 that frame as the target.
@@ -235,10 +242,10 @@ robot parked more precisely and more reliably than before.
 
 ## 5.5 State Machine (Task 6)
 
-![State machine with the main transitions](images/fig_state_machine.png)
+![State machine with the main transitions](images/fig_state_machine.png){width=100%}
 
 | State | Priority | Entry | Action | Exit |
-| :--- | :--- | :--- | :--- | :--- |
+| :-------------------------------- | :-------- | :------------------- | :----------------- | :--------------------- |
 | HALT | 1 | battery low, camera frozen, STOP, lane not found, parked | motors off, reason shown in the cockpit | end of run |
 | OBSTACLE_AVOIDANCE | 2 | cup in the lane within 28 cm | brake, turn out, arc, turn in | lane found -> ROAD_RECOVERY |
 | ROAD_RECOVERY | 2 | maneuver done | steer back to the lane center | lane centered -> ROAD_FOLLOWING; new cup -> OBSTACLE_AVOIDANCE |
@@ -274,7 +281,7 @@ We compared 60-second runs in both directions. The baseline is the stock JetBot 
 constant speed.
 
 | Run | Steering | Direction | Driven | Wobble (std of `lane_x`) | Mean speed |
-| :--- | :--- | :--- | :--- | :--- | :--- |
+| :------------- | :------------------- | :--------- | :--------------- | :----------- | :------- |
 | baseline | P only, constant speed | cw | 20.5 s, lane lost | 0.150 | 0.32 |
 | baseline | P only, constant speed | cw | 20.4 s, lane lost | 0.126 | 0.32 |
 | ours, no curve model | PD, constant speed | ccw | 10.9 s, lane lost in the sharp curve | 0.086 | 0.32 |
@@ -289,7 +296,7 @@ reduced the wobble after curves and maneuvers further (section 5.2).
 ## Task 2: Obstacle avoidance
 
 | Version | Maneuvers back on the lane |
-| :--- | :--- |
+| :----------------------------------------------------------- | :------------- |
 | distance from the model, phases ended on the lane tape | 5 of 9 |
 | distance from the band size, phases ended on the cup | 14 of 18 |
 | final version (turn-in by crossing angle), three runs with three cups on the track, both directions | 21 of 21 |
@@ -301,7 +308,7 @@ In the final runs the robot swerved 7 times per run and came back onto the lane 
 In our final tests the robot parks precisely and reliably inside the lot and drives out of it again, in both
 driving directions and without help.
 
-![The robot parked in the lot](images/parked.jpg)
+![The robot parked in the lot](images/parked.jpg){width=50%}
 
 ## Task 6: State machine
 

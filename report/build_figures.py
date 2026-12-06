@@ -134,15 +134,16 @@ def state_machine():
     edge('PARKING', 'HALT', 'parked', da=(0.95, 0), db=(-0.95, 0), offset=(0, 0.17))
     edge('ROAD_FOLLOWING', 'OBSTACLE_AVOIDANCE', 'cup close\nin the lane', da=(0.4, -0.28), db=(-0.5, 0.28),
          offset=(-0.15, 0))
-    edge('OBSTACLE_AVOIDANCE', 'ROAD_RECOVERY', 'turned back\nonto the lane', da=(1.15, 0.1), db=(-1.15, 0.1),
+    edge('OBSTACLE_AVOIDANCE', 'ROAD_RECOVERY', 'turned back\nonto the lane', da=(1.15, 0.1), db=(-0.95, 0.1),
          offset=(0, 0.3))
-    edge('ROAD_RECOVERY', 'OBSTACLE_AVOIDANCE', 'cup again', da=(-1.15, -0.12), db=(1.15, -0.12),
+    edge('ROAD_RECOVERY', 'OBSTACLE_AVOIDANCE', 'cup again', da=(-0.95, -0.12), db=(1.15, -0.12),
          offset=(0, -0.2))
+    edge('SLOW_DOWN', 'OBSTACLE_AVOIDANCE', 'cup close', da=(-0.5, -0.28), db=(0.7, 0.28), offset=(0.3, 0.25))
     edge('ROAD_RECOVERY', 'ROAD_FOLLOWING', 'lane centered', da=(-0.6, 0.28), db=(0.9, -0.28), offset=(0.35, 0.1))
     edge('ROAD_FOLLOWING', 'LINE_RECOVERY', 'lane lost 0.5 s', da=(-1.15, -0.1), db=(0.3, 0.28),
          offset=(-0.45, 0.1))
     edge('LINE_RECOVERY', 'ROAD_FOLLOWING', 'lane found', da=(0.8, 0.28), db=(-0.7, -0.28), offset=(0.4, -0.1))
-    edge('OBSTACLE_AVOIDANCE', 'LINE_RECOVERY', 'phase time limit', da=(-1.15, 0.0), db=(1.15, 0.0),
+    edge('OBSTACLE_AVOIDANCE', 'LINE_RECOVERY', 'phase time limit', da=(-1.15, 0.0), db=(0.95, 0.0),
          offset=(0, 0.13))
     ax.text(0.2, 0.45, 'Any state -> HALT: battery low, camera frozen, STOP button, or LINE_RECOVERY did not find '
                        'the lane.', fontsize=7, color=MUTED)
