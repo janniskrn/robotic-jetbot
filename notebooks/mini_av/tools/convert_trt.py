@@ -22,6 +22,9 @@ MAX_DIFFERENCE = 0.05  # largest allowed output difference to PyTorch (measured:
 
 
 def main():
+    """Converts models/<task>.pth to a half-precision TensorRT engine and saves it as models/<task>_trt.pth, but
+    only if its outputs differ from PyTorch's by at most MAX_DIFFERENCE. Run on the robot: an engine only runs on
+    the GPU and TensorRT version it was built with"""
     parser = argparse.ArgumentParser()
     parser.add_argument('--task', choices=['lane', 'curve', 'obstacle', 'park'], required=True)
     args = parser.parse_args()

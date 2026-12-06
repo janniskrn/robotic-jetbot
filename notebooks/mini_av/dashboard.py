@@ -10,7 +10,8 @@ Endpoints:
     /state.json     the state once
     /stream.mjpg    the camera as MJPEG, ?overlay=1 with the situation overlay
     POST /start     a job (cockpit.parse_start), for example
-                    {"job": "drive", "mode": "adaptive", "seconds": 30, "stop_only": false, "pass_side": "auto"},
+                    {"job": "drive", "mode": "adaptive", "seconds": 30, "stop_only": false, "pass_side": "auto"}
+                    (with "start": "lot_cw", "lot_ccw" or "lot_park" the run starts parked in the lot),
                     {"job": "motion_test", "test": "arc", "repeats": 1}, {"job": "cup_learn", "label": "straight"}
     POST /park      {"armed": true or false}: arms or disarms "Park at next lot"
     POST /stop      stops the job
@@ -46,10 +47,14 @@ STATIC = {'/': ('index.html', 'text/html; charset=utf-8'),
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
+    """One request from the cockpit page, each connection in its own thread: GET serves the page, the state,
+    the event stream and the video; POST starts and stops jobs and arms parking (endpoints: module docstring)"""
+
     def log_message(self, fmt, *args):
         pass  # no line per request in the log
 
     def send_bytes(self, data, content_type, code=200):
+        """Sends a complete answer: status code, headers (never cached) and the bytes of data"""
         self.send_response(code)
         self.send_header('Content-Type', content_type)
         self.send_header('Content-Length', str(len(data)))
@@ -58,9 +63,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def send_json(self, obj, code=200):
+        """Sends obj as a JSON answer; NumPy numbers are written as floats"""
         self.send_bytes(json.dumps(obj, default=float).encode(), 'application/json', code)
 
     def start_stream(self, content_type):
+        """Starts an answer that stays open (event stream or MJPEG video): headers without a length, each piece
+        sent at once, and a write timeout that drops a viewer gone without a word"""
         self.send_response(200)
         self.send_header('Content-Type', content_type)
         self.send_header('Cache-Control', 'no-store')
@@ -69,6 +77,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.connection.settimeout(WRITE_TIMEOUT)
 
     def do_GET(self):
+        """GET: the page files (STATIC), /state.json, /events and /stream.mjpg; anything else is 404"""
         url = urllib.parse.urlparse(self.path)
         try:
             if url.path in STATIC:
@@ -130,6 +139,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             feed.watch(-1)
 
     def do_POST(self):
+        """POST /stop, /park and /start with a JSON body (a start is checked by cockpit.parse_start). Answers 415
+        without Content-Type application/json, 503 while the cockpit still loads, 400 for a bad body, 409 when a
+        job is already running"""
         cockpit = self.server.cockpit
         try:
             if self.headers.get('Content-Type', '').split(';')[0].strip() != 'application/json':
@@ -174,15 +186,21 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 
 class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
+    """The HTTP server: one thread per connection, so open event and video streams do not block other requests"""
     daemon_threads = True       # open streams do not keep the process alive
     allow_reuse_address = True  # a restart can bind the port again at once
 
 
 def raise_interrupt(signum, frame):
-    raise KeyboardInterrupt  # SIGTERM gets the same clean stop as Ctrl-C
+    """Handler for SIGTERM (systemctl stop): raises KeyboardInterrupt, so main() runs the same clean stop as for
+    Ctrl-C"""
+    raise KeyboardInterrupt
 
 
 def main():
+    """Opens the port, then loads the camera and the models (cockpit.Cockpit) and serves until SIGTERM or Ctrl-C.
+    Then it stops the running job and releases the camera (at most SHUTDOWN_MAX seconds) and exits; the service
+    starts it again after a failure"""
     signal.signal(signal.SIGTERM, raise_interrupt)
     cockpit, code = None, 0
     try:

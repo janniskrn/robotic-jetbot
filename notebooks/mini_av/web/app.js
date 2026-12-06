@@ -5,7 +5,7 @@ const RETRY_MS = 1000;      // wait before the video reconnects
 const STALE_MS = 1500;      // no state for this long: the link counts as stale
 const LOW_BATTERY_V = 11.4; // do not drive below this voltage at rest (about 50 % charge)
 const HISTORY_LEN = 8;      // states shown in the history row
-const FLASH_MS = 1000;
+const FLASH_MS = 1000;      // how long an edge of the state machine drawing lights up after a state change
 const COLOR = { green: '#2ecc71', yellow: '#f1c40f', orange: '#e67e22', red: '#e74c3c', gray: '#7f8c8d' };
 const STATE_COLOR = {
   IDLE: COLOR.gray, ROAD_FOLLOWING: COLOR.green, SLOW_DOWN: COLOR.yellow, STOP: COLOR.yellow,
@@ -71,6 +71,7 @@ function setSigned(id, v) {  // fill grows from the centre toward v (-1..1)
 function setUnsigned(id, v) {  // 0..1
   $(id).style.width = (typeof v === 'number' ? clamp(v, 0, 1) : 0) * 100 + '%';
 }
+// moves the lane_x marker (-1..1) along its bar; hidden without a value
 function setLaneX(v) {
   $('lane-x').style.display = typeof v === 'number' ? '' : 'none';
   $('lane-x').style.left = (clamp(v ?? 0, -1, 1) + 1) * 50 + '%';
@@ -85,6 +86,7 @@ function boxEdge(a, b) {  // where the line from centre a toward point b leaves 
   return { x: a.x + dx * s, y: a.y + dy * s };
 }
 
+// SVG path of one edge: a curve through ctrl if given, else a straight line
 function edgePath(from, to, ctrl) {
   const a = centre(from), b = centre(to);
   if (ctrl) {
@@ -97,6 +99,7 @@ function edgePath(from, to, ctrl) {
   return `M${p.x + nx},${p.y + ny} L${q.x + nx},${q.y + ny}`;
 }
 
+// draws the states (NODES) and transitions (EDGES) once into the svg #sm
 function drawStateMachine() {
   const arrow = '<marker id="arrow" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" ' +
                 'orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#5a6372"/></marker>';
@@ -110,6 +113,7 @@ function drawStateMachine() {
   $('sm').innerHTML = `<defs>${arrow}</defs>${edges}${nodes}`;
 }
 
+// lights up the transition just taken, in the color of the new state
 function flashEdge(from, to) {
   const el = $(`e-${from}-${to}`);
   if (!el) return;  // a run that ended by time or by hand: no drawn edge
@@ -120,6 +124,7 @@ function flashEdge(from, to) {
   setTimeout(() => { el.classList.remove('flash'); el.style.stroke = ''; }, FLASH_MS);
 }
 
+// the history row: the last HISTORY_LEN states and how long each lasted
 function renderHistory() {
   const now = Date.now();
   $('hist').innerHTML = stateLog.map((h, i) => {
@@ -131,6 +136,8 @@ function renderHistory() {
 
 const PHASED = { PARKING: 'PARK', LEAVE_PARKING: 'LEAVE' };  // these nodes show their phase while active
 
+// marks the current state in the drawing, flashes the transition to it and keeps the history;
+// PARKING and LEAVE_PARKING also show their phase
 function updateStateMachine(name, phase) {
   for (const [n, short] of Object.entries(PHASED)) {
     $('n-' + n).querySelector('text').textContent = n === name && phase ? `${short}: ${phase}` : NODES[n][0];
@@ -146,6 +153,7 @@ function updateStateMachine(name, phase) {
 }
 
 // --- one state ---
+// shows one state message from /events: state, buttons, battery, wheel bars, model outputs, parking, timing
 function render(s) {
   const v = s.values || {};
   const name = v.mode || s.mode || '-';
@@ -201,6 +209,7 @@ function render(s) {
 
 // --- recent runs ---
 let shownRuns = '';
+// the list of recent runs: start time, job, length, result and log folder
 function renderRuns(runs) {
   const key = JSON.stringify(runs);
   if (key === shownRuns) return;  // the state comes about 20 times a second, the list changes once per run
@@ -221,11 +230,13 @@ function renderRuns(runs) {
 }
 
 // --- link: connected / stale / down ---
+// the connection dot and text: live, stale or down
 function setLink(kind, text) {
   $('conn-dot').className = 'dot ' + kind;
   put('conn', text);
 }
 
+// every 250 ms: marks the link stale after STALE_MS without a state, and updates the history times
 function watchLink() {
   const age = Date.now() - lastMessage;
   put('age', lastMessage ? String(age) : '-');
@@ -235,6 +246,7 @@ function watchLink() {
 
 let events = null;
 
+// opens the Server-Sent Events stream /events: one message per state
 function connectEvents() {
   events = new EventSource('/events');
   events.onopen = () => {
@@ -254,10 +266,12 @@ function connectEvents() {
 }
 
 // --- video and buttons ---
+// (re)loads the video, raw or with the overlay; the time parameter keeps the browser from reusing an old stream
 function setStream() {
   $('cam').src = `/stream.mjpg?overlay=${$('overlay').checked ? 1 : 0}&t=${Date.now()}`;
 }
 
+// POSTs a JSON body to the cockpit and shows its answer or the error in the status line
 async function send(path, body) {
   try {
     const res = await fetch(path, {
@@ -274,6 +288,7 @@ async function send(path, body) {
 const stop = () => send('/stop');
 
 // --- job choice ---
+// shows the options of the chosen job and the setup hint for it
 function showOptions() {
   const job = $('job').value;
   for (const el of document.querySelectorAll('.options')) el.hidden = el.dataset.job !== job;

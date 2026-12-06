@@ -52,10 +52,12 @@ def spin(direction):
 
 
 def still(elapsed):
+    """Wheels of a pause: both motors off"""
     return 0.0, 0.0
 
 
 def curve(elapsed):
+    """Wheels of the curve around a cup (Controller.avoid, phase 'arc')"""
     return Controller().avoid('arc', 'left', elapsed)  # curves right, as when passing on the left (with MOTOR_TRIM)
 
 
@@ -72,6 +74,7 @@ def steps(elapsed):
 
 
 def held(elapsed, angle, found):
+    """Done after HOLD_SECONDS"""
     return elapsed >= HOLD_SECONDS
 
 
@@ -81,6 +84,7 @@ def horizontal(direction, early):
 
 
 def lane(elapsed, angle, found):
+    """Done when the lane is found"""
     return found
 
 
@@ -111,6 +115,8 @@ TESTS = {
 
 
 def save(out, shots):
+    """Writes every frame as JPEG and frames.csv (time, phase, wheels, tape angle, lane found, frame arrival
+    time) into the folder out"""
     with open(os.path.join(out, 'frames.csv'), 'w') as f:
         rows = csv.writer(f)
         rows.writerow(['frame', 'time', 'phase', 'left', 'right', 'tape_angle', 'lane_found', 'frame_time'])
@@ -188,6 +194,7 @@ def run(test, repeats=1, stop_event=None, on_step=None, perception=None, camera=
 
 
 def main():
+    """From a terminal (cockpit service stopped): python3 tools/motion_test.py <test> [repeats]"""
     test = sys.argv[1] if len(sys.argv) > 1 else ''
     if test not in TESTS:
         raise SystemExit('test must be one of: %s' % ', '.join(TESTS))

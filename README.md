@@ -103,7 +103,8 @@ Everything runs inside the stock container, so there is nothing to `pip install`
 | `pass: auto / left / right`         | Side to pass cups on, `auto` takes the inside of the oval                             |
 | Park at next lot                    | Arms parking (also during a run): the robot parks at the next lot it sees             |
 | Leave lot clockwise / anticlockwise | Starts a run from inside the lot                                                      |
-| `motion test`, `cup distance`       | Test the swerve moves without a cup, calibrate the cup distance                       |
+| Park again                          | Starting parked: backs out, squares up, centers on the lot and parks again (retry)    |
+| `motion test`, `cup distance`       | Test the swerve moves and the steering delay without a cup, calibrate the cup distance |
 | **STOP** (Space or Esc)             | Stops the motors at once                                                              |
 
 Every run writes a log to `/home/jetbot/usb/logs/<date>_<time>_<name>/`.

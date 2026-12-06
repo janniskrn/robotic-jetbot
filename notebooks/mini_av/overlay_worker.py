@@ -23,6 +23,8 @@ HEADER = struct.Struct('<II')  # height, width
 
 
 def main():
+    """Reads frames from stdin and writes their overlay JPEGs to stdout (protocol: module docstring) until stdin
+    closes"""
     source, sink = sys.stdin.buffer, sys.stdout.buffer
     while True:
         header = source.read(HEADER.size)

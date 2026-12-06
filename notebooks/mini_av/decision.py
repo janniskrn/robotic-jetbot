@@ -18,7 +18,7 @@ States by priority (1 = highest, as in STATE_MACHINE.md; within update_driving a
     3 LEAVE_PARKING       a run started in the lot: back out into the lane, turn onto it (LEAVE_PHASES), or park again
     4 SLOW_DOWN           sharp curve, a cup ahead, or the lot ahead while armed: lane following with the speed capped
     5 ROAD_FOLLOWING      normal lane following
-Planned: TURN_LEFT / TURN_RIGHT (intersection + sign), STOP for a STOP sign.
+Not in this version: TURN_LEFT / TURN_RIGHT (intersection + sign, Tasks 3 and 4), STOP for a STOP sign.
 
 Transitions in short:
     ROAD_FOLLOWING <-> SLOW_DOWN   p_sharp above SLOW_DOWN_ENTER, or a cup or the lot ahead; back below SLOW_DOWN_EXIT

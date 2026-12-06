@@ -92,6 +92,8 @@ class MotorWatchdog(threading.Thread):
         self.last_feed = time.time()
 
     def run(self):
+        """The watchdog thread: every 0.05 s, stops the motors if the control loop has not fed it for timeout
+        seconds (the loop hangs or crashed)"""
         while self.running:
             if time.time() - self.last_feed > self.timeout:
                 try:

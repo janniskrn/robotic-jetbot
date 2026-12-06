@@ -28,6 +28,7 @@ class Recorder(object):
 
     @property
     def recording(self):
+        """True while a session is open (between start and stop)"""
         return self.session_dir is not None
 
     def start(self, name, metadata):
@@ -68,6 +69,7 @@ class Recorder(object):
         return session_dir
 
     def _write_metadata(self):
+        """Writes session.json: the metadata given to start plus the frame count so far"""
         self._metadata['frames'] = self.count
         with open(os.path.join(self.session_dir, 'session.json'), 'w') as f:
             json.dump(self._metadata, f, indent=2, sort_keys=True)

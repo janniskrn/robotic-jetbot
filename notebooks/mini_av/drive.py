@@ -72,6 +72,7 @@ def start_frame_saver(recorder):
     frames = queue.Queue(maxsize=8)
 
     def save():
+        """The thread: encodes each queued frame as JPEG and offers it to the recorder, until it gets None"""
         while True:
             frame = frames.get()
             if frame is None:

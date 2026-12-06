@@ -19,7 +19,7 @@ separate.
 | `vision.py` | Network and preprocessing shared by training and driving |
 | `decision.py` | The state machine (Task 6); table and diagram in `STATE_MACHINE.md` |
 | `find_lane.py` | LINE_RECOVERY: finds a lost lane again (undo, sweep, search) |
-| `control.py` | PD steering with curve feedforward, curve-based speed, the swerve's wheel commands |
+| `control.py` | PD steering with curve feedforward and delay prediction, curve-based speed, the wheel commands of the swerve, parking and leaving the lot |
 | `safety.py`, `battery.py` | Camera watchdog, motor watchdog, battery guard; `battery.py` alone prints the charge |
 | `logger.py`, `recorder.py` | Run logs (`usb/logs/`) and camera frames (`usb/images/datasets/`) |
 | `dashboard.py` | Web cockpit on port 8080: page, live state (Server-Sent Events), video, start and stop |
@@ -40,7 +40,8 @@ Run from this folder, for example `python3 tools/train.py --task lane --val <ses
 | `convert_trt.py` | Converts a trained model to TensorRT (about 6x faster); run on the robot after every training |
 | `replay.py` | Runs the models over recorded sessions offline and compares them with the color mask |
 | `analyze_runs.py` | Task 1 table and graphs from run logs (on the host: needs matplotlib) |
-| `motion_test.py` | Swerve moves without a cup: `turn`, `swerve`, `arc` (the curve should turn about 90 degrees) |
+| `motion_test.py` | Moves without a cup: `turn`, `swerve`, `arc` (the curve should turn about 90 degrees), `u_turn`, and `delay` (steps in the turn command, for `delay.py`) |
+| `delay.py` | Camera-to-wheel delay from a `delay` motion test: time from a steering step until the image starts to turn (onset) and has made half the change |
 | `cup_learn.py` | Learns the cup distance from the red band's size by backing away from a cup |
 | `park_label.py` | Labels parking sessions with the yellow-tape mask (`park_labels.csv`) for the park model |
 

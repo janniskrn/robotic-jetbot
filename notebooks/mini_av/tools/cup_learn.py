@@ -171,6 +171,8 @@ def run(label, pulses=MAX_PULSES, stop_event=None, on_step=None, perception=None
 
 
 def main():
+    """From a terminal (cockpit service stopped): python3 tools/cup_learn.py <label> [pulses]; one calibration
+    run, then prints the result and the folder of the saved frames"""
     label = sys.argv[1]
     pulses = int(sys.argv[2]) if len(sys.argv) > 2 else MAX_PULSES
     result, out = run(label, pulses, on_step=lambda frame, values: print(values['phase']))

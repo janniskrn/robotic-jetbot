@@ -37,12 +37,13 @@ Baseline controller (Controller(baseline=True)): stock JetBot style for the comp
 (steering = KP * lane_x) at the constant BASELINE_SPEED, without D term, feedforward or rate limit. With
 use_curve=False the steering is ours but the speed stays at BASELINE_SPEED, so runs differ only in steering.
 
-Time-based open-loop maneuvers: the robot has no encoders or gyro, so these methods map a phase name and the seconds
-since the phase began to fixed wheel speeds. The decision layer ends each phase on a camera mark or a time limit.
+Maneuvers: the robot has no encoders or gyro, so these methods map a phase name and the seconds since the phase began
+to wheel speeds, fixed per phase except two closed-loop ones: backing out of the lot steers on the lane line's angle,
+driving into the lot on the lot's middle. The decision layer ends each phase on a camera mark or a time limit.
   avoid: swerve around a cup: brake, turn_out, arc (or pass while the curve is paused), turn_in, turn_back
   stop: standing in front of a cup: brake, back, wait
   park: beside the parking lot: brake, turn, align, center, slide_turn, slide, enter (the pass before is lane following)
-  leave: out of the lot: back, align, square, turn
+  leave: out of the lot: back, align, turn, square
   recover: slow search for the lane after a swerve
 Turns in place use the kick-and-ramp wheel speed of turn_speed: a short kick breaks the robot free, then a slow steady
 speed turns it reliably.

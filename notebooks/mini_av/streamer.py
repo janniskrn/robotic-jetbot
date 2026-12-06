@@ -97,6 +97,7 @@ class OverlayWorker(object):
             raise
 
     def stop(self):
+        """Ends the overlay process; the next picture() starts a new one"""
         with self.lock:
             if self.process is not None:
                 self.process.kill()  # it holds no state: nothing to finish
@@ -116,10 +117,12 @@ class Streamer(object):
                         threading.Thread(target=self._run, args=(self.overlay, self.worker.picture), daemon=True)]
 
     def start(self):
+        """Starts the two encoding threads (raw and overlay)"""
         for thread in self.threads:
             thread.start()
 
     def stop(self):
+        """Stops both encoding threads and the overlay process, and waits until the threads have ended"""
         self.stop_event.set()
         self.worker.stop()  # ends a read the overlay thread may be waiting in
         for thread in self.threads:

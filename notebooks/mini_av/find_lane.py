@@ -311,6 +311,8 @@ class FindLane(object):
 
 
 def main():
+    """One lane search from a terminal (cockpit service stopped, inside the container): python3 find_lane.py.
+    Battery check, then FindLane.run with its own motor watchdog; exit code 0 if the lane was found"""
     from jetbot import Camera, Robot
     from perception import Perception
 

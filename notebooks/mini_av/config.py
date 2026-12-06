@@ -5,7 +5,7 @@ The sections follow the pipeline and the states of the state machine:
   Steering, Speed  gains and speeds of the lane-following controller in control.py (PD steering, curve feedforward)
   Decision         timeouts and hysteresis thresholds of ROAD_FOLLOWING / SLOW_DOWN, driving direction
   Cups, Stop       cup distance thresholds (from the red color mask) and the stop in front of a cup
-  Swerve           time-based open-loop maneuver around a cup: speeds, time limits, camera marks that end each phase
+  Swerve           the maneuver around a cup: speeds, time limits and the camera marks that end each phase
   Road recovery    slow search for the lane after the swerve
   Parking, Leaving the lot   the maneuvers into and out of the lot
 
@@ -157,7 +157,8 @@ PARK_TURN_SPEED = 0.30     # the turn to the lot: one move in place at a steady 
                            # one-wheel pivot rolled on 16 degrees: the standing wheel coasts)
 PARK_TURN_EARLY = 14.0     # degrees before horizontal at which the turn ends: it rolls on 11-14
 PARK_ALIGN_DEG = 5.0       # the lane edge ahead further off than this: square up with nudges; below it the
-                           # heading hold while driving in (PARK_KA) takes out the rest in one move
+                           # center phase subtracts the angle's share (PARK_MID_PER_DEG) and the drive-in steers on
+                           # the lot's middle (PARK_KM)
 PARK_FINE_DEG = 5.0        # further off than this a nudge uses both wheels (about 5 deg), closer one wheel (about 1)
 PARK_NUDGE = (0.36, 0.05)  # wheel speed and seconds of one small turn while squaring up, on one wheel (the other
                            # stands): both wheels turned 2-10 degrees per nudge, one wheel about half (the turn

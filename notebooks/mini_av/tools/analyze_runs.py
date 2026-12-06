@@ -4,6 +4,7 @@
 
 Run on the robot host (needs matplotlib). The table goes to results/week1/task1_results.md in the repo,
 the graphs to the data folder (usb/images/results/week1/), because images never go into the repository.
+The table is rewritten with only the runs given: pass all runs of the table, not only a new one.
 """
 
 import csv
@@ -23,6 +24,8 @@ INK, MUTED, GRID = '#1f1f1e', '#6b6a64', '#e4e3dc'
 
 
 def load(log_dir):
+    """One run log folder -> (run.json as a dict, steps.csv rows with the numbers as floats, kind: 'baseline',
+    'nocurve' or 'adaptive')"""
     with open(os.path.join(log_dir, 'run.json')) as f:
         info = json.load(f)
     with open(os.path.join(log_dir, 'steps.csv')) as f:
@@ -33,10 +36,12 @@ def load(log_dir):
 
 
 def mean(values):
+    """Mean of a list, nan if it is empty"""
     return sum(values) / len(values) if values else float('nan')
 
 
 def std(values):
+    """Standard deviation of a list (of the whole list, not a sample), nan if it is empty"""
     m = mean(values)
     return (sum((v - m) ** 2 for v in values) / len(values)) ** 0.5 if values else float('nan')
 
@@ -64,6 +69,7 @@ def metrics(steps):
 
 
 def style(ax, title, ylabel):
+    """The common look of one graph panel: title on the left, light grid, no top and right frame"""
     ax.set_title(title, loc='left', color=INK, fontsize=11)
     ax.set_ylabel(ylabel, color=MUTED)
     ax.grid(True, color=GRID, linewidth=0.8)
@@ -113,6 +119,8 @@ def plot_comparison(rows):
 
 
 def main():
+    """Reads the run logs given as arguments, draws the graphs to GRAPH_DIR and rewrites the table at TABLE_PATH
+    with these runs only"""
     if not os.path.isdir(GRAPH_DIR):
         os.makedirs(GRAPH_DIR)
     if not os.path.isdir(os.path.dirname(TABLE_PATH)):

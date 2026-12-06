@@ -74,6 +74,7 @@ def replay_session(session_dir, lane_model, curve_model, per_frame):
 
 
 def percent(part, whole):
+    """part / whole as a percentage for the table, '-' if whole is 0"""
     return '%5.1f' % (100.0 * part / whole) if whole else '    -'
 
 
@@ -101,6 +102,8 @@ def print_table(title, results):
 
 
 def main():
+    """Replays the sessions whose names contain the given parts, one table per session and one per driving
+    direction (from the lane's inside, measured by the mask)"""
     parser = argparse.ArgumentParser()
     parser.add_argument('sessions', nargs='+', help='parts of session names')
     parser.add_argument('--per-frame', action='store_true', help='print every frame')

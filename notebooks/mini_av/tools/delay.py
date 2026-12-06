@@ -77,6 +77,7 @@ def delays(folder):
 
 
 def main():
+    """Prints onset and half time of every step in the delay test folders given as arguments, then the medians"""
     onsets, halves = [], []
     for folder in sys.argv[1:]:
         for direction, onset, half, change in delays(folder):
