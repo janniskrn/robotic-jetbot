@@ -20,6 +20,7 @@ const HINTS = {
   turn: 'on the lane: turns left until the edge looks horizontal, then back right until the lane is found',
   swerve: 'on a straight with 1 m of lane ahead: turn out, curve, turn in',
   u_turn: 'on the lane: turns left until the lane is found the other way round (drive the lap the other way)',
+  delay: 'on a straight, about 1.5 m free ahead: drives with a left and a right step in the turn command',
   cup_learn: 'the robot starts touching the cup and backs away (70 cm free behind it); 0 pulses: one look, motors off',
 };
 

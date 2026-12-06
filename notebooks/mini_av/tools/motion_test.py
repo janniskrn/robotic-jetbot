@@ -8,6 +8,8 @@ place, arc, hold) that end on a camera measurement (tape angle, lane found) or a
                                                  # it should be about 90 degrees
     python3 tools/motion_test.py u_turn          # on the lane: turn left until the lane is found the other way round
                                                  # (to drive the lap the other way)
+    python3 tools/motion_test.py delay           # on a straight, about 1.5 m ahead: drive with steps in the turn
+                                                 # command; tools/delay.py reads the camera-to-wheel delay from it
 
 Saves every frame with time, phase and measurements to usb/images/datasets/<time>_<test>_test.
 Start it from the web cockpit; the command line, inside the container from notebooks/mini_av, needs the
@@ -34,6 +36,10 @@ from safety import BatteryGuard, BatteryLow, CameraFrozen, MotorWatchdog, wait_f
 
 HOLD_SECONDS = 2.0  # standing still after a move: the overshoot settles and can be seen in the frames
 U_TURN_MIN = 0.4    # seconds of the second quarter turn before the lane counts: at its start the lane runs across
+DELAY_SPEED = 0.40  # forward speed of the delay test: SPEED_STRAIGHT, the wheels already turn when the steps come
+DELAY_TURN = 0.10   # wheel difference of the steps: 0.50 and 0.30, both above the stall speed
+# turn command (-1 left, 0 straight, +1 right) and its seconds: one phase, so no stop between the steps
+DELAY_STEPS = [(0, 1.0), (-1, 0.8), (0, 0.8), (1, 0.8), (0, 0.8)]
 
 
 class Stopped(Exception):
@@ -51,6 +57,18 @@ def still(elapsed):
 
 def curve(elapsed):
     return Controller().avoid('arc', 'left', elapsed)  # curves right, as when passing on the left (with MOTOR_TRIM)
+
+
+def steps(elapsed):
+    """Wheels of the delay test at `elapsed`: straight, then steps in the turn command (DELAY_STEPS)"""
+    end = 0.0
+    for turn, seconds in DELAY_STEPS:
+        end += seconds
+        if elapsed < end:
+            break
+    left = DELAY_SPEED + turn * DELAY_TURN + config.MOTOR_TRIM
+    right = DELAY_SPEED - turn * DELAY_TURN - config.MOTOR_TRIM
+    return round(left, 3), round(right, 3)
 
 
 def held(elapsed, angle, found):
@@ -87,17 +105,19 @@ TESTS = {
             ('hold', still, held, None)],
     'u_turn': [('out', spin(-1), horizontal(-1, config.TURN_EARLY), config.TURN_OUT_MAX),
                ('around', spin(-1), lane_after(U_TURN_MIN), config.TURN_IN_MAX), ('hold', still, held, None)],
+    'delay': [('steps', steps, lambda elapsed, angle, found: elapsed >= sum(s for _, s in DELAY_STEPS), None),
+              ('hold', still, held, None)],
 }
 
 
 def save(out, shots):
     with open(os.path.join(out, 'frames.csv'), 'w') as f:
         rows = csv.writer(f)
-        rows.writerow(['frame', 'time', 'phase', 'left', 'right', 'tape_angle', 'lane_found'])
-        for i, (t, name, left, right, angle, found, image) in enumerate(shots):
+        rows.writerow(['frame', 'time', 'phase', 'left', 'right', 'tape_angle', 'lane_found', 'frame_time'])
+        for i, (t, name, left, right, angle, found, image, seen) in enumerate(shots):
             cv2.imwrite(os.path.join(out, 'frame_%05d.jpg' % i), image)
             rows.writerow(['frame_%05d.jpg' % i, '%.3f' % t, name, left, right,
-                           '' if angle is None else '%.1f' % angle, int(found)])
+                           '' if angle is None else '%.1f' % angle, int(found), '%.3f' % seen])
 
 
 def run(test, repeats=1, stop_event=None, on_step=None, perception=None, camera=None):
@@ -118,7 +138,8 @@ def run(test, repeats=1, stop_event=None, on_step=None, perception=None, camera=
     watchdog = MotorWatchdog(robot)
     out = os.path.join(DATASET_ROOT, time.strftime('%Y-%m-%d_%H-%M-%S') + '_%s_test' % test)
     os.makedirs(out)
-    shots = []  # (time, phase, left, right, tape angle, lane found, frame), written after the motors are off
+    shots = []  # (time of the command, phase, left, right, tape angle, lane found, frame, time the frame arrived),
+                # written after the motors are off
     result = 'done'
     try:
         frame = perception.warm_up(camera)
@@ -133,6 +154,7 @@ def run(test, repeats=1, stop_event=None, on_step=None, perception=None, camera=
                     elapsed = time.time() - since
                     volts = battery.check()
                     frame = wait_for_new_frame(camera, frame)
+                    seen = time.time() - start
                     angle = lane_mask.tape_angle(frame)
                     percept = perception.observe(frame)
                     found = lane_found(percept)
@@ -143,7 +165,7 @@ def run(test, repeats=1, stop_event=None, on_step=None, perception=None, camera=
                     with watchdog.lock:
                         robot.set_motors(left, right)
                     watchdog.feed()
-                    shots.append((time.time() - start, name, left, right, angle, found, frame.copy()))
+                    shots.append((time.time() - start, name, left, right, angle, found, frame.copy(), seen))
                     if on_step is not None:
                         on_step(frame, dict(time=time.time() - start, mode='MOTION_TEST', phase='%s: %s' % (test, name),
                                             left=left, right=right, lane_visible=percept['lane_visible'],
