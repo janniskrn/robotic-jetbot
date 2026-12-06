@@ -554,9 +554,11 @@ Space or Escape, stops the robot at once.""")
 def s13_results(prs):
     s = frame(prs, 13, "04 · Results", "What the runs measured",
               "60-second runs for road following; three full runs with three cups for avoidance.", notes="""
-Road following: the baseline is the stock JetBot approach, plain P steering at constant speed. It lost the lane after
-about 20 seconds. Our PD steering without the curve model lost it in the sharp counterclockwise curve after 11
-seconds. With the curve model the robot drove the full minute in both directions, and it was faster on average.
+Road following: this is the controller the robot drives with, PD steering plus the curve feedforward, with the speed
+set by the curve class. It drove the full minute in both directions, counterclockwise and clockwise, and it was
+faster on average than a constant speed because it speeds up on the straights. If you ask what it is compared to:
+the stock approach, plain P steering at a constant speed, lost the lane after about 20 seconds, and our PD steering
+without the curve model lost it in the sharp counterclockwise curve after 11 seconds. We do not use either of them.
 Avoidance: the first version, distance from the model and phases ended on the tape, came back 5 of 9 times. With the
 distance from the band and phases on the cup, 14 of 18. The final version, with the turn-in point from the crossing
 angle: three runs with three cups, both directions, 21 of 21. That is 7 swerves per run, all back on the lane.
@@ -565,13 +567,17 @@ Parking: in the final tests it parks inside the lot and leaves again, in both di
          spacing=150)
     table(s, PAD, 186, [180, 60, 230, 100, 90], [
         ["Run", "Dir", "Driven", "Wobble", "Speed"],
-        ["baseline, P only", "cw", "20.5 s, lane lost", "0.150", "0.32"],
-        ["baseline, P only", "cw", "20.4 s, lane lost", "0.126", "0.32"],
-        ["PD, no curve model", "ccw", "10.9 s, lost in sharp curve", "0.086", "0.32"],
-        ["ours, adaptive", "ccw", "**60 s, time up**", "0.088", "**0.37**"],
-        ["ours, adaptive", "cw", "**60 s, time up**", "0.099", "**0.37**"],
+        ["adaptive", "ccw", "**60 s, time up**", "0.088", "**0.37**"],
+        ["adaptive", "cw", "**60 s, time up**", "0.099", "**0.37**"],
     ], size=16.5, row_h=46)
-    caption(s, PAD, 468, 660, "Wobble = standard deviation of lane_x; adaptive = PD + feedforward + speed by curve")
+    text(s, PAD, 346, 700, 18, "The speed the curve class sets", size=12.5, color=FAINT, font=MONO, bold=True,
+         caps=True, spacing=150)
+    speeds = [("straight", "0.40"), ("gentle curve", "0.35"), ("sharp curve", "0.31")]
+    for i, (what, value) in enumerate(speeds):
+        x = PAD + i * 220
+        text(s, x, 376, 200, 34, value, size=28, color=INK, bold=True)
+        text(s, x, 414, 200, 24, what, size=16.5)
+    caption(s, PAD, 468, 660, "Wobble = standard deviation of lane_x; adaptive = PD + curve feedforward + speed by curve")
     x = 780
     text(s, x, 160, 436, 18, "Task 2 · back on the lane", size=12.5, color=FAINT, font=MONO, bold=True, caps=True,
          spacing=150)
