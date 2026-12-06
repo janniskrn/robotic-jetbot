@@ -5,8 +5,9 @@ describe the same machine: every version of `decision.py` matches this table and
 `config.py`.
 
 The cockpit's "Park at next lot" arms parking. Armed, the lot near starts `PARKING`: on until beside the lot, one turn
-to it in place at a steady speed, a small adjustment only if needed, drive in holding the heading, stop at the P. A run
-can start parked: `LEAVE_PARKING` backs out straight and turns onto the lane.
+to it in place at a steady speed, a small adjustment only if needed, a sideways correction only if the robot stands
+off the lot's center line, drive in steering on the lot's middle, stop at the P. A run can start parked:
+`LEAVE_PARKING` backs out straight and turns onto the lane, or parks again ("Park again").
 
 ## States
 
@@ -22,8 +23,8 @@ Priority 1 is the highest: when several conditions hold at once, the state with 
 | `SLOW_DOWN` | 4 | sharp curve ahead: p_sharp > `SLOW_DOWN_ENTER`; or the cup mask finds a cup in the way within `APPROACH_CM` (65 cm, the model is not asked), so the robot rolls on less after a stop; or armed and the lot seen (any distance), so the pass beside it starts slowly. Planned: intersection ahead | lane following, speed capped at `SPEED_SHARP` | p_sharp < `SLOW_DOWN_EXIT`, no cup within the approach distance and (armed) no lot seen -> `ROAD_FOLLOWING` |
 | `ROAD_FOLLOWING` | 5 | start (lane seen), recovery done (`ROAD_RECOVERY`, `LINE_RECOVERY`), stop over, curve over, leaving the lot done, parking disarmed in the pass | lane following: PD steering with curve feedforward, speed from the curve model (Task 1) | see the entry conditions of the other states |
 | `TURN_LEFT` / `TURN_RIGHT` | 3 | planned: intersection detected and LEFT / RIGHT sign seen before it | planned: slow down, enter the turn, reacquire the road | planned: lane found -> `ROAD_FOLLOWING` |
-| `PARKING` | 3 | armed (cockpit button "Park at next lot", live during the run) and the lot near: the yellow mask (`park_mask.py`) finds tape on the floor, the park model says it is the lot (`PARK_VISIBLE_THRESHOLD`), and its lowest tape row is at `PARK_NEAR_ROW` or lower in the image, for `PARK_FRAMES` steps. Checked after the cup triggers. The lot's side (sign of its x) is the turn side | `PARK_PHASES`: `pass` lane following capped at `SPEED_SHARP` for `PARK_PASS[side]` seconds (beside the lot); `brake` reverse pulse, stand `AVOID_BRAKE`; `turn` one move in place toward the lot at a steady `PARK_TURN_SPEED` (after a kick) until the lane edge ahead is `PARK_TURN_EARLY` before horizontal or has just left the image (`edge_left_view`: last seen within `TURN_LOST` of horizontal, then gone or jumped by more than `TURN_JUMP`); `align` a small adjustment only if the edge is still more than `PARK_ALIGN_DEG` off (nudges, `PARK_NUDGE`, longer while they do not move it, at most `PARK_ALIGN_MAX`); `enter` slowly forward (`PARK_SPEED`) holding the heading on the lane line while it is in view (`PARK_KA`), then straight on | `enter`: the top of the lot's tape (the P) at `PARK_STOP_TOP` and the park model sees the lot -> `HALT` 'parked'; lot out of view `PARK_LOST` or `PARK_ENTER_MAX` -> `HALT`; `turn` longer than `PARK_TURN_MAX` or the lot not in view after `align` (never in blind) -> `HALT`; disarmed in the pass -> `ROAD_FOLLOWING` (after the pass only a stop from the cockpit cancels); a cup within `AVOID_CM` or the lane lost 0.5 s in the pass -> `HALT` |
-| `LEAVE_PARKING` | 3 | a drive run started with "Leave lot clockwise / anticlockwise" and the robot in the lot (`in_lot`: park model, lot tape down to `PARK_INSIDE_ROW`, no lane; else the run does not start) | `LEAVE_PHASES`: `back` straight backwards (`LEAVE_SPEED`, with the motor trim), steered on the lane line's angle once it is in view (`LEAVE_KA`, `LEAVE_LINE_ROW`); `align` a forward brake pulse (`BRAKE`), then nudges only if the lane line is more than `PARK_ALIGN_DEG` off; `turn` in place toward the driving direction (clockwise: right) at `TURN_BACK_SPEED`, from the first trace of the lane (`LEAVE_SLOW_HINT`) at `TURN_SPEED`; `square` nudges on `lane_x` (times `LEAVE_X_DEG`) only until lane following can take over (without the lane: onward while the near line is still ahead, else back). The driving direction is set from the button | `back`: the lane's near line came into view at the bottom and is up at `LEAVE_LANE_ROW` -> `align`; `LEAVE_BACK_MAX` -> `HALT`; `align` square -> `turn`; `turn`: lane model at `LEAVE_LANE_HINT` after `LEAVE_TURN_MIN` -> `square`; `LEAVE_TURN_MAX` -> `LINE_RECOVERY` (`HALT` in baseline runs); `square`: lane found within `LEAVE_ALIGN_X`, or `LEAVE_SQUARE_MAX` -> `ROAD_FOLLOWING` |
+| `PARKING` | 3 | armed (cockpit button "Park at next lot", live during the run) and the lot near: the yellow mask (`park_mask.py`) finds tape on the floor, the park model says it is the lot (`PARK_VISIBLE_THRESHOLD`), and its lowest tape row is at `PARK_NEAR_ROW` or lower in the image, for `PARK_FRAMES` steps. Checked after the cup triggers. The lot's side (sign of its x) is the turn side | `PARK_PHASES`: `pass` lane following capped at `SPEED_SHARP` for `PARK_PASS[side]` seconds (beside the lot); `brake` reverse pulse, stand `AVOID_BRAKE`; `turn` one move in place toward the lot at a steady `PARK_TURN_SPEED` (after a kick) until the lane edge ahead is `PARK_TURN_EARLY` before horizontal or has just left the image (`edge_left_view`: last seen within `TURN_LOST` of horizontal, then gone or jumped by more than `TURN_JUMP`); `align` a small adjustment only if the edge is still more than `PARK_ALIGN_DEG` off (nudges, `PARK_NUDGE`, longer while they do not move it, at most `PARK_ALIGN_MAX`); `center` standing still, the offset from the lot's center line: the lot's middle (`park_mask.lot_middle`: halfway between the leftmost and rightmost lot tape in the rows where it spans the lot, median over the rows) minus `PARK_MID_PER_DEG` times the lane edge's angle; within `PARK_CENTERED`, or after `PARK_SLIDES` corrections -> `enter`, else a sideways correction: `slide_turn` nudges until the edge is `PARK_SLIDE_DEG` off horizontal, turned away from the side to go to; `slide` straight backwards for offset times `PARK_SLIDE_PER_X` / sin(angle) seconds (at most `PARK_SLIDE_MAX`), then a forward brake pulse; then `align` and `center` again; `enter` slowly forward (`PARK_SPEED`), steering `PARK_KM` times the lot's middle all the way in (at most `PARK_STEER_MAX`, on the outer wheel only, because the inner one would stall), straight on while the lot is not seen from side to side | `enter`: the top of the lot's tape (the P) at `PARK_STOP_TOP` and the park model sees the lot -> `HALT` 'parked'; lot out of view `PARK_LOST` or `PARK_ENTER_MAX` -> `HALT`; `turn` longer than `PARK_TURN_MAX` or the lot not in view after `align` (never in blind) -> `HALT`; no lane edge to turn by in `slide_turn` -> `center` without further corrections (never back up blind); the lot not in view in `center` -> `HALT`; disarmed in the pass -> `ROAD_FOLLOWING` (after the pass only a stop from the cockpit cancels); a cup within `AVOID_CM` or the lane lost 0.5 s in the pass -> `HALT` |
+| `LEAVE_PARKING` | 3 | a drive run started with "Leave lot clockwise / anticlockwise" or "Park again" and the robot in the lot (`in_lot`: park model, lot tape down to `PARK_INSIDE_ROW`, no lane; else the run does not start) | `LEAVE_PHASES`: `back` straight backwards (`LEAVE_SPEED`, with the motor trim), steered on the lane line's angle once it is in view (`LEAVE_KA`, `LEAVE_LINE_ROW`); `align` a forward brake pulse (`BRAKE`), then nudges only if the lane line is more than `PARK_ALIGN_DEG` off; `turn` in place toward the driving direction (clockwise: right) at `TURN_BACK_SPEED`, from the first trace of the lane (`LEAVE_SLOW_HINT`) at `TURN_SPEED`; `square` nudges on `lane_x` (times `LEAVE_X_DEG`) only until lane following can take over (without the lane: onward while the near line is still ahead, else back). The driving direction is set from the button | `back`: the lane's near line came into view at the bottom and is up at `LEAVE_LANE_ROW` -> `align`; `LEAVE_BACK_MAX` -> `HALT`; `align` square -> `turn`, or with "Park again" -> `PARKING` in phase `center`; `turn`: lane model at `LEAVE_LANE_HINT` after `LEAVE_TURN_MIN` -> `square`; `LEAVE_TURN_MAX` -> `LINE_RECOVERY` (`HALT` in baseline runs); `square`: lane found within `LEAVE_ALIGN_X`, or `LEAVE_SQUARE_MAX` -> `ROAD_FOLLOWING` |
 
 Rules that hold in every state:
 - The pass side is the inside of the oval: the driving direction is decided once at the first sharp curve (5 steps
@@ -82,7 +83,11 @@ stateDiagram-v2
         park_pass --> park_brake: PARK_PASS seconds of lane following
         park_brake --> park_turn: standing still
         park_turn --> park_align: lane edge ahead PARK_TURN_EARLY before horizontal or just out of view (in place, steady speed)
-        park_align --> park_enter: within PARK_ALIGN_DEG (nudges only if not)
+        park_align --> park_center: within PARK_ALIGN_DEG (nudges only if not)
+        park_center --> park_enter: offset within PARK_CENTERED or PARK_SLIDES used
+        park_center --> park_slide_turn: off the lot's center line
+        park_slide_turn --> park_slide: edge PARK_SLIDE_DEG off, turned away from the side to go to
+        park_slide --> park_align: backed up offset * PARK_SLIDE_PER_X / sin(angle) seconds
         park_enter --> [*]: top of the P at PARK_STOP_TOP
     }
     [*] --> LEAVE_PARKING: started in the lot
@@ -94,6 +99,7 @@ stateDiagram-v2
         leave_square --> [*]: lane found within LEAVE_ALIGN_X or LEAVE_SQUARE_MAX
     }
     LEAVE_PARKING --> ROAD_FOLLOWING: lane found
+    LEAVE_PARKING --> PARKING: park again (backed out and squared up)
     LEAVE_PARKING --> LINE_RECOVERY: turn too long (HALT in baseline runs)
     LEAVE_PARKING --> HALT: the lane line did not come into view
     PARKING --> HALT: parked (or a cup close, lane lost in the pass, a mark not found)
@@ -102,7 +108,7 @@ stateDiagram-v2
 ```
 
 The phase states inside `PARKING` and `LEAVE_PARKING` carry the prefixes `park_` and `leave_` only to keep the diagram
-ids unique; the phases in the code are `PARK_PHASES` and `LEAVE_PHASES`.
+ids unique; the phases in the code are `PARK_PHASES` (with `SLIDE_PHASES`) and `LEAVE_PHASES`.
 
 Planned states (`TURN_LEFT`, `TURN_RIGHT`, `STOP` for a sign) are added to the diagram when they are
 coded.

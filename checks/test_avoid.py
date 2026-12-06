@@ -1049,4 +1049,104 @@ for i in range(1, 12):
 check('W1 weak first frame: still following, lost only after LANE_LOST_TIMEOUT', first == ROAD_FOLLOWING
       and d.state == LINE_RECOVERY, '%s %s' % (first, d.state))
 
+# M. parking: the lot's middle, the offset check, the sideways correction, driving in on the middle, park again
+import math  # noqa: E402
+import threading  # noqa: E402
+import park_mask  # noqa: E402
+from decision import LEAVE_PARKING, PARKING  # noqa: E402
+
+perfect = park_mask.find_lot(cv2.imread('/home/jetbot/usb/images/park_calibration/perfect_1.jpg'))
+right_of_lot = park_mask.find_lot(cv2.imread(DATA + '2026-12-03_04-12-00_drive_adaptive/frame_00071.jpg'))
+check('M1 lot middle: parked perfectly about 0, standing right of the lot negative',
+      abs(perfect[4]) < 0.05 and right_of_lot[4] < -0.1, '%.3f %.3f' % (perfect[4], right_of_lot[4]))
+
+
+def lot_percept(middle, angle=0.0, top=0.45, seen=0.99):
+    return percept(lane_visible=0.02, lane_aligned=False, tape_angle=angle, tape_row=0.85, lot_visible=seen,
+                   lot=(middle, 0.85, 900, top, middle))
+
+
+def parking_at(phase, t=0.0):
+    d = Decision(park_armed=threading.Event())
+    d.enter(PARKING, t)
+    d.park_phase = phase
+    return d
+
+
+d = parking_at('center')
+d.update(lot_percept(0.03, angle=1.0), 0.0)
+check('M2 centered (0.03 at 1 degree): drive in', d.park_phase == 'enter', d.park_phase)
+d = parking_at('center')
+d.update(lot_percept(0.2, angle=-1.0), 0.0)
+check('M3 lot center 0.2 to the right: correction to the right', d.park_phase == 'slide_turn' and d.slide_side == 1
+      and abs(d.offset - (0.2 + config.PARK_MID_PER_DEG)) < 1e-9, '%s %d %.3f' % (d.park_phase, d.slide_side, d.offset))
+t = config.PARK_NUDGE_WAIT + DT
+d.update(lot_percept(0.2, angle=0.0), t)
+wheels = Controller().park(d.park_phase, d.park_side, 0.01, 0.0, d.nudge)
+check('M4 to go right it turns left first (backing up then moves it right)', d.nudge < 0 and wheels[0] < wheels[1],
+      '%d %s' % (d.nudge, wheels))
+for _ in range(int(1.0 / DT)):  # the nudge ends, the robot stands, the angle is read again
+    t += DT
+    d.update(lot_percept(0.2, angle=config.PARK_SLIDE_DEG - 2.0), t)
+    if d.park_phase != 'slide_turn':
+        break
+expect = 0.2 * config.PARK_SLIDE_PER_X / math.sin(math.radians(config.PARK_SLIDE_DEG - 2.0))
+check('M5 turned about PARK_SLIDE_DEG: back up offset * PER_X / sin(angle)',
+      d.park_phase == 'slide' and abs(d.slide_time - expect) < 0.05, '%s %.2f %.2f' % (d.park_phase, d.slide_time, expect))
+back = Controller().park('slide', d.park_side, 0.3, 0.0, 0, d.slide_time)
+brake = Controller().park('slide', d.park_side, d.slide_time + 0.05, 0.0, 0, d.slide_time)
+check('M6 slide backs up, then a forward brake pulse', back[0] < 0 and back[1] < 0 and brake[0] > 0 and brake[1] > 0,
+      '%s %s' % (back, brake))
+d.update(lot_percept(0.05, angle=2.0), t + d.slide_time + config.BRAKE[1] + 0.01)
+check('M7 after the slide: square up again', d.park_phase == 'align', d.park_phase)
+d = parking_at('center')
+d.slides = config.PARK_SLIDES
+d.update(lot_percept(0.3), 0.0)
+check('M8 corrections used up: drive in as it stands', d.park_phase == 'enter', d.park_phase)
+d = parking_at('slide_turn')
+d.offset, d.slide_side = 0.2, 1
+d.update(lot_percept(0.2, angle=None), 0.0)
+d.update(lot_percept(0.2, angle=None), DT)
+check('M9 no lane edge to turn by: drive in, never back up blind', d.park_phase == 'enter', d.park_phase)
+d = parking_at('center')
+d.update(percept(lane_visible=0.02, tape_angle=1.0, lot_visible=0.0, lot=None), 0.0)
+check('M14 no lot in view in front of it: HALT, never drive in blind', d.state == HALT, d.state)
+c = Controller()
+right_turn = c.park('enter', 'left', 0.5, 0.1)
+left_turn = c.park('enter', 'left', 0.5, -1.0)
+low = config.PARK_SPEED - abs(config.MOTOR_TRIM)
+check('M10 driving in: lot center right -> turn right; the inner wheel never below PARK_SPEED - trim, the turn capped',
+      right_turn[0] > right_turn[1] and left_turn[1] > left_turn[0] and min(right_turn + left_turn) >= low - 1e-9
+      and abs((left_turn[1] - left_turn[0]) - (2 * config.PARK_STEER_MAX - 2 * config.MOTOR_TRIM)) < 1e-9,
+      '%s %s' % (right_turn, left_turn))
+d = parking_at('enter')
+d.lot_seen_at = 0.0
+d.update(lot_percept(0.0, top=config.PARK_STOP_TOP), 0.1)
+check('M11 parked when the top of the P comes down', d.state == HALT and d.halt_reason == 'parked', d.halt_reason)
+d = Decision(park_armed=threading.Event())
+d.leave_lot('park', 0.0)
+d.leave_phase, d.phase_since = 'align', 0.0
+d.start_square_up(0.0)
+d.update(lot_percept(0.0, angle=1.0), config.PARK_NUDGE_WAIT + DT)
+check('M12 park again: backed out and squared up -> PARKING center, no lap direction', d.state == PARKING
+      and d.park_phase == 'center' and d.direction is None and d.repark, '%s %s' % (d.state, d.park_phase))
+d = Decision(park_armed=threading.Event())
+d.leave_lot('cw', 0.0)
+d.leave_phase, d.phase_since = 'align', 0.0
+d.start_square_up(0.0)
+d.update(lot_percept(0.0, angle=1.0), config.PARK_NUDGE_WAIT + DT)
+check('M13 leaving clockwise still turns onto the lane', d.state == LEAVE_PARKING and d.leave_phase == 'turn'
+      and d.direction == 'cw', '%s %s' % (d.state, d.leave_phase))
+
+night = cv2.imread('/home/jetbot/usb/images/park_calibration/night_2026-12-05/front_1.jpg')
+pale = park_mask.find_lot(night, pale=True)
+check('M15 evening light: the HSV test misses the lot, the pale tape test finds it with its middle',
+      park_mask.find_lot(night) is None and pale is not None and pale[4] is not None and abs(pale[4]) < 0.05,
+      str(pale))
+plain = sorted(glob.glob(DATA + '2026-11-2[0-4]_*/frame_*.jpg'))[::60][:40]
+extra = [f for f in plain if park_mask.lot_pixels(cv2.imread(f), pale=True).sum()
+         > park_mask.lot_pixels(cv2.imread(f)).sum()]
+check('M16 frames from before the lot was taped: the pale tape test adds no tape', len(plain) >= 30 and not extra,
+      '%d frames, extra in %s' % (len(plain), extra[:3]))
+
 print('%d of %d checks pass' % (sum(results), len(results)))

@@ -115,9 +115,9 @@ def wheel_command(state, percept, decision, controller, dt, now):
     if state == LEAVE_PARKING:
         return controller.leave(decision.leave_phase, decision.direction, now - decision.phase_since,
                                 decision.back_error, decision.nudge, decision.leave_slow)
-    if state == PARKING:  # brake beside the lot, turn to it, drive in
+    if state == PARKING:  # brake beside the lot, turn to it, square up, correct the offset, drive in
         return controller.park(decision.park_phase, decision.park_side, now - decision.phase_since,
-                               decision.heading, decision.nudge)
+                               decision.lot_error, decision.nudge, decision.slide_time)
     return None
 
 
@@ -151,7 +151,8 @@ def step_values(t, dt, state, percept, decision, controller, left, right, volts)
                        PARKING: decision.park_phase, LEAVE_PARKING: decision.leave_phase}.get(state, ''),
                 tape_row=percept['tape_row'], lot_visible=percept['lot_visible'],
                 lot_x=percept['lot'][0] if percept['lot'] else None, lot_row=percept['lot'][1] if percept['lot'] else None,
-                lot_pixels=percept['lot'][2] if percept['lot'] else 0)
+                lot_pixels=percept['lot'][2] if percept['lot'] else 0,
+                lot_middle=percept['lot'][4] if percept['lot'] else None)
 
 
 def run(name, seconds, baseline=False, use_curve=True, stop_event=None, stop_only=False, pass_side=None, on_step=None,
@@ -167,7 +168,8 @@ def run(name, seconds, baseline=False, use_curve=True, stop_event=None, stop_onl
     perception: an already loaded Perception (the cockpit shares its own: one copy of the models in memory).
     camera: an open camera the caller owns; it stays open (Argus cannot reopen a camera in the same process).
     park_armed: a threading.Event; while it is set (it can be set during the run), the robot parks at the next
-    parking lot. leave: 'cw' or 'ccw' to start parked in the lot: back out and drive the lap that way round.
+    parking lot. leave: 'cw' or 'ccw' to start parked in the lot: back out and drive the lap that way round; 'park':
+    back out and park again.
 
     Returns (stop reason, log folder). The reason is a text such as 'time up', 'lane not found by line recovery' or
     'battery low'; the folder is None when the battery is too low to start. The camera frames go to a dataset
@@ -198,6 +200,7 @@ def run(name, seconds, baseline=False, use_curve=True, stop_event=None, stop_onl
     try:
         frame = perception.warm_up(camera)  # the first model calls are slow: do them with the motors off
         if leave:
+            perception.pale_tape = True  # the lot in the evening light, too
             if not in_lot(perception.observe(frame)):
                 raise NotInLot()
             decision.leave_lot(leave, time.time())
@@ -233,6 +236,8 @@ def run(name, seconds, baseline=False, use_curve=True, stop_event=None, stop_onl
             # while armed; otherwise on every LOT_EVERY-th frame
             perception.lot_every_frame = (state in (PARKING, LEAVE_PARKING)
                                           or (decision.armed() and percept['lot'] is not None))
+            # the pale tape test (1.2 ms) only while parking matters: lane following keeps its loop time
+            perception.pale_tape = state in (PARKING, LEAVE_PARKING) or decision.armed()
 
             if state == LINE_RECOVERY:  # many seconds, in small steps with their own safety checks
                 with watchdog.lock:

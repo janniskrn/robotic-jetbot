@@ -3,7 +3,8 @@
 Input: the percept dictionary from perception.py (lane, curve, cup and lot measurements; the neural networks recognize,
 the color masks measure geometry) and the time in seconds. Output: Decision.update returns the state name. Beside it
 the Decision object holds what control.py needs to turn that state into wheel speeds: avoid_action() and pass_side()
-(swerve), stop_phase, park_phase, park_side, nudge and heading (parking), leave_phase and back_error (leaving the lot).
+(swerve), stop_phase, park_phase, park_side, nudge, slide_time and lot_error (parking), leave_phase and back_error
+(leaving the lot).
 This module never computes a wheel speed. The full table of entry and exit conditions and the diagram are in
 STATE_MACHINE.md (keep it in step with this file).
 
@@ -14,7 +15,7 @@ States by priority (1 = highest, as in STATE_MACHINE.md; within update_driving a
     2 ROAD_RECOVERY       after the swerve: steer onto the lane until it is centered and aligned
     3 STOP                stop_only mode: wait in front of the cup until it is gone
     3 PARKING             armed and the lot near: on until beside it, turn to it, drive in, stop (PARK_PHASES)
-    3 LEAVE_PARKING       a run started in the lot: back out into the lane, turn onto it (LEAVE_PHASES)
+    3 LEAVE_PARKING       a run started in the lot: back out into the lane, turn onto it (LEAVE_PHASES), or park again
     4 SLOW_DOWN           sharp curve, a cup ahead, or the lot ahead while armed: lane following with the speed capped
     5 ROAD_FOLLOWING      normal lane following
 Planned: TURN_LEFT / TURN_RIGHT (intersection + sign), STOP for a STOP sign.
@@ -30,6 +31,7 @@ Transitions in short:
                                                       misses its mark (HALT instead when line recovery is off)
     LINE_RECOVERY -> ROAD_FOLLOWING or HALT           reported back by drive.py (line_recovery_done)
     LEAVE_PARKING -> ROAD_FOLLOWING                   the lane is found after backing out and turning onto it
+    LEAVE_PARKING -> PARKING                          park again: backed out and squared up, it checks the offset
     PARKING -> HALT                                   parked, or a mark was not found
 
 Priority and one state per frame:
@@ -60,8 +62,10 @@ FOLLOWING = (ROAD_FOLLOWING, SLOW_DOWN)  # the states that follow the lane with 
 AVOID_PHASES = ('brake', 'turn_out', 'arc', 'turn_in')  # the swerve, in this order
 TURN_BACK = 'turn_back'  # extra phase: turn_in went past the lane, turn the other way
 STOP_PHASES = ('brake', 'back', 'wait')  # standing in front of a cup: back up once if it is too close
-PARK_PHASES = ('pass', 'brake', 'turn', 'align', 'enter')  # on until beside the lot, stand, turn to it, square up,
-                                                          # drive in
+PARK_PHASES = ('pass', 'brake', 'turn', 'align', 'center', 'enter')  # on until beside the lot, stand, turn to it,
+                                                                    # square up, check the offset, drive in
+SLIDE_PHASES = ('slide_turn', 'slide')  # extra phases between center and align: off the lot's center line, turn away
+                                        # from the side to go to and back up, then square up and check again
 LEAVE_PHASES = ('back', 'align', 'turn', 'square')  # out of the lot backwards, square to the line, turn onto the lane,
                                                     # square along it
 PHASE_LIMITS = {'brake': config.AVOID_BRAKE, 'turn_out': config.TURN_OUT_MAX, 'arc': config.ARC_MAX,
@@ -200,6 +204,16 @@ def lot_near(percept):
     return lot_seen(percept) and percept['lot'][1] >= config.PARK_NEAR_ROW
 
 
+def lot_offset(percept):
+    """Sideways offset of the robot from the lot's center line while it stands squared up in front of the lot: the
+    lot's middle (park_mask.lot_middle, -1..1, > 0: the center line is to the right) minus its share from the lane edge's
+    angle (PARK_MID_PER_DEG per degree). None while the lot is not seen from side to side"""
+    lot = percept['lot']
+    if lot is None or lot[4] is None:
+        return None
+    return lot[4] - config.PARK_MID_PER_DEG * (percept['tape_angle'] or 0.0)
+
+
 def in_lot(percept):
     """True if the robot stands in the parking lot: the park model sees it, its tape reaches the image's bottom
     (row 0..1 at least PARK_INSIDE_ROW), and no lane is in view"""
@@ -245,7 +259,12 @@ class Decision(object):
         self.line_under = False   # backing out: the lane's near line has come into view at the bottom
         self.leave_slow = False   # the turn onto the lane: a first trace of the lane is seen, turn slowly
         self.back_error = 0.0     # backing out: the lane line's angle in degrees, 0 until it is in view (+: turn right)
-        self.heading = 0.0        # driving in: the lane line's angle in degrees, 0 once out of view (+: turn right)
+        self.repark = False       # a run started in the lot backs out and parks again instead of driving a lap
+        self.lot_error = 0.0      # driving in: the lot's middle, -1..1, 0 while not seen side to side (+: turn right)
+        self.slides = 0           # sideways corrections done in this park
+        self.slide_side = 1       # the side a correction goes to: +1 right, -1 left
+        self.offset = 0.0         # the offset that started the correction
+        self.slide_time = 0.0     # seconds the correction backs up
         self.line_recovery = line_recovery
         self.stop_only = stop_only
         self.fixed_side = pass_side
@@ -307,6 +326,7 @@ class Decision(object):
             self.recover_seen_at = None
         if state == PARKING:
             self.park_phase, self.phase_since, self.edge_angle = PARK_PHASES[0], now, None
+            self.slides, self.lot_error = 0, 0.0
 
     def short_gap(self, now):
         """True if ROAD_RECOVERY saw the lane within LANE_LOST_TIMEOUT seconds: a flicker, held into the curve like in
@@ -444,9 +464,16 @@ class Decision(object):
     #          and camera lag, until the edge ahead is within PARK_ALIGN_DEG of horizontal (the robot then faces the
     #          lot at a right angle to the lane) or PARK_ALIGN_MAX has passed. The lot must be in view, else HALT:
     #          the robot never drives in blind.
-    #   enter  slowly forward (PARK_SPEED), steering on the lane line's angle while it is in view, then straight on.
-    #          Ends with HALT 'parked' when the lot's highest tape row (the top of the P) comes down to
-    #          PARK_STOP_TOP; HALT when the lot is out of view for PARK_LOST or PARK_ENTER_MAX has passed.
+    #   center standing still, the offset from the lot's center line (lot_offset). Within PARK_CENTERED, or after
+    #          PARK_SLIDES corrections: enter; the lot not in view: HALT. Else a sideways correction (SLIDE_PHASES):
+    #            slide_turn  nudges until the edge ahead is PARK_SLIDE_DEG off horizontal, turned away from the side
+    #                        to go to (to go right the robot turns left, so backing up moves it right)
+    #            slide       straight backwards for offset * PARK_SLIDE_PER_X / sin(angle) seconds, then a brake
+    #                        pulse; then align (square up again) and center (check again)
+    #   enter  slowly forward (PARK_SPEED), steering on the lot's middle all the way in (lot_error), straight on while
+    #          the lot is not seen from side to side. Ends with HALT 'parked' when the lot's highest tape row (the top
+    #          of the P) comes down to PARK_STOP_TOP; HALT when the lot is out of view for PARK_LOST or PARK_ENTER_MAX
+    #          has passed.
 
     def update_parking(self, percept, now):
         """Handler of PARKING. Entry: armed, and the lot near for PARK_FRAMES steps (update_driving); park_side is the
@@ -483,11 +510,30 @@ class Decision(object):
                 if percept['lot'] is None:  # never drive in blind
                     self.park_halt('parking: the lot is not in view after the turn', now)
                 else:
-                    self.lot_seen_at = now
                     self.next_park_phase(now)
-        else:  # enter: hold the heading on the lane line while it is in view, then straight on
-            self.heading = line_angle(percept) or 0.0
+        elif phase == 'center':
+            if percept['lot'] is None:  # never drive in blind
+                self.park_halt('parking: the lot is not in view in front of it', now)
+            else:
+                self.center(lot_offset(percept), now)
+        elif phase == 'slide_turn':
+            angle = percept['tape_angle']
+            if angle is None:  # no lane edge to turn by: no more corrections, look at the lot and drive in
+                self.slides = config.PARK_SLIDES
+                self.park_phase, self.phase_since = 'center', now
+            elif self.square_up(angle - self.slide_side * config.PARK_SLIDE_DEG, elapsed, now):
+                turned = math.radians(abs(angle))  # the angle reached, read standing still
+                # backing up at a shallow angle would go far back for little sideways: then square up and look again
+                sideways = abs(self.offset) * config.PARK_SLIDE_PER_X / math.sin(turned) if abs(angle) >= 10.0 else 0.0
+                self.slide_time = min(config.PARK_SLIDE_MAX, sideways)
+                self.park_phase, self.phase_since = 'slide', now
+        elif phase == 'slide':
+            if elapsed >= self.slide_time + config.BRAKE[1]:  # backed up, and the brake pulse is over
+                self.start_square_up(now)
+                self.park_phase, self.phase_since = 'align', now
+        else:  # enter: steer on the lot's middle, straight on while the lot is not seen from side to side
             lot = percept['lot']
+            self.lot_error = lot[4] if lot is not None and lot[4] is not None else 0.0
             if lot_seen(percept):  # the park model too: a stray yellow spot must not end the park
                 self.lot_seen_at = now
             if lot_seen(percept) and lot[3] >= config.PARK_STOP_TOP:
@@ -496,6 +542,18 @@ class Decision(object):
                 self.park_halt('parking: lost the lot while driving in', now)
             elif elapsed >= config.PARK_ENTER_MAX:
                 self.park_halt('parking: the P did not come near', now)
+
+    def center(self, offset, now):
+        """Phase center: drive in when the offset from the lot's center line (lot_offset; None: not measured) is
+        within PARK_CENTERED or PARK_SLIDES corrections are used up; else start a sideways correction toward it"""
+        if offset is None or abs(offset) <= config.PARK_CENTERED or self.slides >= config.PARK_SLIDES:
+            self.lot_seen_at = now
+            self.park_phase, self.phase_since = 'enter', now
+            return
+        self.slides += 1
+        self.offset, self.slide_side = offset, (1 if offset > 0 else -1)
+        self.start_square_up(now)
+        self.park_phase, self.phase_since = 'slide_turn', now
 
     def start_square_up(self, now):
         """Resets the nudge state before a squaring-up phase (parking align, leaving align and square)"""
@@ -534,8 +592,10 @@ class Decision(object):
     #           lane is found within LEAVE_ALIGN_X, or after LEAVE_SQUARE_MAX seconds: lane following steers on.
 
     def leave_lot(self, direction, now):
-        """Called by drive.py at the start of a run in the lot: direction 'cw' or 'ccw' is the way round the lap"""
-        self.direction = direction
+        """Called by drive.py at the start of a run in the lot: direction 'cw' or 'ccw' is the way round the lap;
+        'park' backs out and parks again (the retry of a park that stands off the lot's center line)"""
+        self.repark = direction == 'park'
+        self.direction = None if self.repark else direction
         self.leave_phase, self.line_under, self.leave_slow = LEAVE_PHASES[0], False, False
         self.back_error = 0.0
         self.enter(LEAVE_PARKING, now)
@@ -543,8 +603,9 @@ class Decision(object):
 
     def update_leaving(self, percept, now):
         """Handler of LEAVE_PARKING. Entry: leave_lot, called by drive.py when a run starts in the lot (in_lot). Action:
-        the phases described above. Exits: square done or timed out -> ROAD_FOLLOWING; back out for LEAVE_BACK_MAX
-        without the lane line -> HALT; turn longer than LEAVE_TURN_MAX -> LINE_RECOVERY (HALT without line recovery)"""
+        the phases described above. Exits: square done or timed out -> ROAD_FOLLOWING; park again: align done ->
+        PARKING (phase center); back out for LEAVE_BACK_MAX without the lane line -> HALT; turn longer than
+        LEAVE_TURN_MAX -> LINE_RECOVERY (HALT without line recovery)"""
         elapsed, row = now - self.phase_since, percept['tape_row']
         if self.leave_phase == 'back':
             self.back_error = line_angle(percept) or 0.0  # straight back until the lane line is in view
@@ -556,7 +617,11 @@ class Decision(object):
                 self.park_halt('leaving: the lane line did not come into view', now)
         elif self.leave_phase == 'align':
             if self.square_up(percept['tape_angle'], elapsed, now):
-                self.leave_phase, self.phase_since = 'turn', now
+                if self.repark:  # in front of the lot, squared up: check the offset and drive in again
+                    self.enter(PARKING, now)
+                    self.park_phase = 'center'
+                else:
+                    self.leave_phase, self.phase_since = 'turn', now
         elif self.leave_phase == 'turn':
             self.leave_slow = self.leave_slow or percept['lane_visible'] >= config.LEAVE_SLOW_HINT
             if elapsed >= config.LEAVE_TURN_MIN and percept['lane_visible'] >= config.LEAVE_LANE_HINT:

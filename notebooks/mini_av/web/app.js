@@ -156,6 +156,7 @@ function render(s) {
   $('start').disabled = driving;
   $('leave-cw').disabled = driving;
   $('leave-ccw').disabled = driving;
+  $('repark').disabled = driving;
 
   put('battery', typeof v.battery_v === 'number'
     ? `${v.battery_v.toFixed(2)} V  ${s.battery_pct == null ? '-' : Math.round(s.battery_pct)} %` : '-');
@@ -300,6 +301,7 @@ $('park').onclick = () => send('/park', { armed: !parkArmed });
 const leaveBody = (start) => Object.assign(startBody(), { job: 'drive', start });  // the drive options, from the lot
 $('leave-cw').onclick = () => { $('job').value = 'drive'; showOptions(); send('/start', leaveBody('lot_cw')); };
 $('leave-ccw').onclick = () => { $('job').value = 'drive'; showOptions(); send('/start', leaveBody('lot_ccw')); };
+$('repark').onclick = () => { $('job').value = 'drive'; showOptions(); send('/start', leaveBody('lot_park')); };
 document.addEventListener('keydown', (e) => {  // Esc always stops; Space stops unless typing in a field
   const typing = ['INPUT', 'SELECT'].includes(document.activeElement.tagName);
   if (e.key === 'Escape' || (e.key === ' ' && !typing)) {

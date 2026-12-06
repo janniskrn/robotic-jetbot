@@ -41,7 +41,7 @@ Time-based open-loop maneuvers: the robot has no encoders or gyro, so these meth
 since the phase began to fixed wheel speeds. The decision layer ends each phase on a camera mark or a time limit.
   avoid: swerve around a cup: brake, turn_out, arc (or pass while the curve is paused), turn_in, turn_back
   stop: standing in front of a cup: brake, back, wait
-  park: beside the parking lot: brake, turn, align, enter (the pass before is lane following)
+  park: beside the parking lot: brake, turn, align, center, slide_turn, slide, enter (the pass before is lane following)
   leave: out of the lot: back, align, square, turn
   recover: slow search for the lane after a swerve
 Turns in place use the kick-and-ramp wheel speed of turn_speed: a short kick breaks the robot free, then a slow steady
@@ -205,28 +205,39 @@ class Controller(object):
             return -config.BRAKE[0], -config.BRAKE[0]
         return 0.0, 0.0
 
-    def park(self, phase, side, elapsed, heading=0.0, nudge=0):
-        """Returns (left, right) in PARKING after the pass beside the lot (decision.PARK_PHASES).
-        phase: 'brake', 'turn', 'align' or 'enter'; side: the lot's side, 'left' or 'right'; elapsed: seconds in the
-        phase; heading: the lane line's angle in degrees (> 0: turn right), 0 without it; nudge: -2, -1, 0, 1, 2.
+    def park(self, phase, side, elapsed, lot_error=0.0, nudge=0, slide=0.0):
+        """Returns (left, right) in PARKING after the pass beside the lot (decision.PARK_PHASES, SLIDE_PHASES).
+        phase: 'brake', 'turn', 'align', 'center', 'slide_turn', 'slide' or 'enter'; side: the lot's side, 'left' or
+        'right'; elapsed: seconds in the phase; lot_error: the lot's middle, -1..1 (> 0: turn right), 0 without it;
+        nudge: -2, -1, 0, 1, 2; slide: seconds the slide backs up.
         brake: reverse pulse, then off;
         turn: in place toward the lot's side, at the kick speed TURN_KICK at first, then the steady PARK_TURN_SPEED;
-        align: one small turn of PARK_NUDGE speed, on both wheels in place (nudge +-2) or on one wheel with the other
-        standing (nudge +-1), + turns right, - left; nudge 0 stands still;
-        enter: slowly forward at PARK_SPEED with steering = PARK_KA * heading (P on the lane line's angle)"""
+        align, slide_turn: one small turn of PARK_NUDGE speed, on both wheels in place (nudge +-2) or on one wheel with
+        the other standing (nudge +-1), + turns right, - left; nudge 0 stands still; center: stands still;
+        slide: straight backwards as in leave('back') for `slide` seconds, then a forward BRAKE pulse;
+        enter: slowly forward at PARK_SPEED with steering = PARK_KM * lot_error (at most PARK_STEER_MAX). PARK_SPEED
+        is just above the stall speed, so the steering speeds up the outer wheel and leaves the inner one as it is"""
         if phase == 'turn':  # steady after the kick: the same roll-on each time
             speed = config.TURN_KICK[0] if elapsed < config.TURN_KICK[1] else config.PARK_TURN_SPEED
             spin = (-1.0 if side == 'left' else 1.0) * speed
             return spin, -spin
-        if phase == 'align':  # one wheel forward, the other standing: a smaller turn than both wheels
+        if phase in ('align', 'slide_turn'):  # one wheel forward, the other standing: a smaller turn than both wheels
             if abs(nudge) == 2:  # both wheels: in place, about 5 degrees
                 spin = config.PARK_NUDGE[0] if nudge > 0 else -config.PARK_NUDGE[0]
                 return spin, -spin
             return (config.PARK_NUDGE[0] if nudge > 0 else 0.0), (config.PARK_NUDGE[0] if nudge < 0 else 0.0)
+        if phase == 'center':
+            return 0.0, 0.0
+        if phase == 'slide':
+            if elapsed < slide:
+                return self.leave('back', None, elapsed)
+            return (config.BRAKE[0], config.BRAKE[0]) if elapsed < slide + config.BRAKE[1] else (0.0, 0.0)
         if phase == 'enter':
-            self.steering = config.PARK_KA * heading
+            self.steering = clamp(config.PARK_KM * lot_error, -config.PARK_STEER_MAX, config.PARK_STEER_MAX)
             self.speed = config.PARK_SPEED
-            return self.wheels()
+            left = self.speed + config.MOTOR_TRIM + 2.0 * max(self.steering, 0.0)
+            right = self.speed - config.MOTOR_TRIM + 2.0 * max(-self.steering, 0.0)
+            return left, right
         return self.stop('brake', elapsed)
 
     def leave(self, phase, direction, elapsed, back_error=0.0, nudge=0, slow=False):

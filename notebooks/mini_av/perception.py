@@ -30,7 +30,8 @@ image; a "visible" value is a probability 0..1):
   lot_row        lowest row of the lot tape, about 0..1 (regression output); meaningful only if lot_visible is high
   lot_x          horizontal center of the lot tape, about -1..1 (regression output); same condition
   lot            color-mask measurement of the yellow tape, or None if there is none:
-                 (center x -1..1, lowest row 0..1, pixels, highest row 0..1); pixels is the tape pixel count
+                 (center x -1..1, lowest row 0..1, pixels, highest row 0..1, middle x -1..1 or None); pixels is
+                 the tape pixel count, middle x the lot's center line ahead (park_mask.lot_middle)
   lane_aligned   True if two tape lines about one lane width apart cross the lookahead row (robot points along lane)
   tape_angle     angle in degrees of the largest blue tape piece, 0 = horizontal, -90..90, or None if no large piece
   tape_row       lowest image row with blue tape as a fraction of the height, 0..1; 0 without tape (the lower the
@@ -92,6 +93,7 @@ class Perception(object):
         self.obstacle_model = load('obstacle')  # None until trained: then no cup is ever seen
         self.park_model = load('park')  # None until trained: then no lot is ever seen
         self.lot_every_frame = False  # set by drive.py while parking is armed or under way; else every LOT_EVERY-th
+        self.pale_tape = False  # set by drive.py while parking is armed or under way: the lot mask's pale tape test
         self.lot, self.park = None, [-10.0, 0.0, 0.0]  # the last lot measurement and park model output
         self.frame_count = 0
         self.curve_model_probs = [1.0, 0.0, 0.0, 0.0, 0.0]  # straight until the curve model says otherwise
@@ -135,7 +137,7 @@ class Perception(object):
             self.cup = self.obstacle_model(image)[0].float().tolist()
         self.frame_count += 1
         if self.lot_every_frame or self.frame_count % config.LOT_EVERY == 0:  # in between: the last one
-            self.lot = park_mask.find_lot(frame)
+            self.lot = park_mask.find_lot(frame, self.pale_tape)
             self.park = [-10.0, 0.0, 0.0]  # no yellow tape: no lot, and the park model is not asked
             if self.lot is not None and self.park_model is not None:
                 self.park = self.park_model(image)[0].float().tolist()

@@ -148,8 +148,9 @@ PARK_VISIBLE_THRESHOLD = 0.5  # park model probability above which the yellow ta
 PARK_NEAR_ROW = 0.55       # the lot's lowest tape row (mask) from which it is near: the pass beside it starts (the
                            # near corner reaches about 0.57-0.72 before it leaves the image at the side)
 PARK_FRAMES = 2            # steps in a row with the lot near before the pass starts
-PARK_PASS = {'left': 1.55, 'right': 0.7}  # seconds of lane following at SPEED_SHARP from there until the robot is
-                           # beside the lot, by the lot's side
+PARK_PASS = {'left': 1.3, 'right': 0.7}  # seconds of lane following at SPEED_SHARP from there until the robot is
+                           # beside the lot, by the lot's side; at 1.55 every left park stood past the lot (lot middle
+                           # -0.17 to -0.52 after the turn, about 0.8 s per unit)
 PARK_TURN_MAX = 2.5        # seconds the turn toward the lot may take (it ends when the lane edge ahead is horizontal)
 PARK_TURN_SPEED = 0.30     # the turn to the lot: one move in place at a steady speed after the kick, so it rolls on
                            # the same each time (the ramp of turn_speed changed the rate 85-120 degrees per second; a
@@ -166,12 +167,23 @@ PARK_NUDGE_LONGER = (0.5, 0.03, 0.15)  # a nudge that turned less than 0.5 degre
 PARK_NUDGE_WAIT = 0.35     # seconds standing still before the angle is read again (camera lag about 0.15 s)
 PARK_ALIGN_MAX = 5.0       # seconds the squaring up may take (3.0 ran out at 3-8 degrees off)
 TURN_BACK_SPEED = 0.35     # wheel speed of the turn onto the lane when leaving: at 0.28-0.33 it stalled
+PARK_MID_PER_DEG = 0.019   # the lot's middle (park_mask.lot_middle) moves this much per degree of the lane edge's
+                           # angle: subtracted, the rest is the robot's offset from the lot's center line
+PARK_CENTERED = 0.06       # squared up in front of the lot, an offset up to this counts as on the center line (a
+                           # perfectly parked robot reads -0.03 to +0.03)
+PARK_SLIDES = 2            # sideways corrections at most before driving in
+PARK_SLIDE_DEG = 30.0      # a sideways correction turns this far away from the side to go to, then backs up
+PARK_SLIDE_PER_X = 0.8     # seconds of driving per unit of offset straight sideways; backing up at the slide's angle
+                           # takes 1 / sin(angle) times longer
+PARK_SLIDE_MAX = 1.5       # seconds one backing up may take
 PARK_SPEED = 0.30          # driving into the lot, slowly (the robot does not move below about 0.27)
-PARK_KA = 0.004            # driving in: steering per degree of the lane line's angle while it is in view, then
-                           # straight on: steering on the lot's middle turned the robot about 4 degrees left
+PARK_KM = 0.2              # driving in: steering per unit of the lot's middle, all the way in: the lane line holds the
+                           # heading only for the first 0.5 s, and straight on the robot drifted up to 0.3 sideways
+PARK_STEER_MAX = 0.03      # largest steering while driving in; it speeds up the outer wheel only, because the inner
+                           # one would stall below 0.27
 PARK_STOP_TOP = 0.51       # the lot tape's highest row (the top of the P) at which the robot stops: parked perfectly
                            # it is at 0.56; 0.52 stopped at 0.58, about 1 cm too far
-PARK_ENTER_MAX = 2.5       # seconds driving in may take
+PARK_ENTER_MAX = 3.5       # seconds driving in may take (about 1.2 s from the lane's middle, longer after backing up)
 PARK_LOST = 0.5            # seconds without the lot's tape in view while driving in: stop
 
 # Leaving the lot: the run starts parked, backs out into the lane and turns the chosen way

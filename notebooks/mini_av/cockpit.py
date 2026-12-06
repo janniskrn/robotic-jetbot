@@ -39,7 +39,8 @@ RECENT_RUNS = 10          # jobs listed in the page's history
 NAME = re.compile(r'[A-Za-z0-9_-]{1,40}')  # run names and cup labels become folder names
 DRIVE_MODES = {'adaptive': {}, 'baseline': {'baseline': True}, 'nocurve': {'use_curve': False}}  # drive.py's flags
 PASS_SIDES = {'auto': None, 'left': 'left', 'right': 'right'}  # auto: the inside of the oval
-STARTS = {'lane': None, 'lot_cw': 'cw', 'lot_ccw': 'ccw'}  # on the lane, or parked: leave the lot that way round
+STARTS = {'lane': None, 'lot_cw': 'cw', 'lot_ccw': 'ccw', 'lot_park': 'park'}  # on the lane, or parked: leave the
+                                                                               # lot that way round, or park again
 JOBS = {'drive': drive.run, 'motion_test': motion_test.run, 'cup_learn': cup_learn.run}
 
 
@@ -167,7 +168,8 @@ def parse_start(body):
                        pass_side=PASS_SIDES[side], leave=STARTS[start])
         return job, options, 'drive %s%s, %.0f s, cups: %s, pass %s%s' % (
             mode, '' if options['name'] == mode else ' "%s"' % options['name'], seconds,
-            'stop' if stop_only else 'avoid', side, '' if start == 'lane' else ', from the lot ' + start[4:])
+            'stop' if stop_only else 'avoid', side, {'lane': '', 'lot_park': ', park again'}.get(start,
+                                                                                    ', from the lot ' + start[4:]))
     if job == 'motion_test':
         test, repeats = choice(body, 'test', motion_test.TESTS), number(body, 'repeats', 1, MAX_REPEATS, 1, True)
         return job, dict(test=test, repeats=repeats), 'motion test %s x%d' % (test, repeats)
@@ -243,6 +245,7 @@ class Cockpit(object):
         finally:
             self.park_armed.clear()  # one park per arming: the next run starts unarmed
             self.perception.lot_every_frame = False  # idle and other jobs: the lot every LOT_EVERY-th frame
+            self.perception.pale_tape = False
             self.perception.use_curve_model(True)  # idle shows the curve model again
             with self.lock:  # idle first: a start right after must find the idle loop to stop it
                 self.runs.appendleft({'started': time.strftime('%H:%M:%S', time.localtime(started)), 'job': title,
