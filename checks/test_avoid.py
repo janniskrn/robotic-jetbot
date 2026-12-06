@@ -123,15 +123,15 @@ c.lane_x, c.steering = 0.15, 0.03  # inside a sharp left curve by lane_x, P stee
 c.hold([0.0, 0.05, 0.95], -0.99, 0.05)
 check('D2 S1d0: a gap in a sharp left curve turns left even when lane_x says inside', c.steering < 0,
       'steering %+.3f' % c.steering)
-# STEER4: a lane_x jump of 0.1 in one step adds at most STEERING_D_MAX; a small change keeps its full D term
-def steer_after(step):
+# STEER4: a lane_x jump of 0.4 in one step adds at most STEERING_D_MAX; a small change keeps its full D term
+def steer_after(step, dt=0.05):
     c = Controller(use_curve=False)  # speed stays at BASELINE_SPEED = STEERING_REF_SPEED: gains unscaled
-    c.update(0.0, [1.0, 0.0, 0.0], 0.0, 0.05)
-    c.update(step, [1.0, 0.0, 0.0], 0.0, 0.05)
+    c.update(0.0, [1.0, 0.0, 0.0], 0.0, dt)
+    c.update(step, [1.0, 0.0, 0.0], 0.0, dt)
     return c.steering
-jump, small = steer_after(0.1), steer_after(0.02)
+jump, small = steer_after(0.4, 0.1), steer_after(0.02)  # dt 0.1 for the jump: the steering rate limit stays out of it
 check('D3 STEER4: the D term is capped on a jump, unchanged on a small change',
-      abs(jump - (config.STEERING_KP * 0.1 + getattr(config, 'STEERING_D_MAX', 1.0))) < 1e-9
+      abs(jump - (config.STEERING_KP * 0.4 + getattr(config, 'STEERING_D_MAX', 1.0))) < 1e-9
       and abs(small - config.STEERING_KP * 0.02 - config.STEERING_KD * config.D_SMOOTHING * 0.02 / 0.05) < 1e-9,
       'jump %+.4f small %+.4f' % (jump, small))
 

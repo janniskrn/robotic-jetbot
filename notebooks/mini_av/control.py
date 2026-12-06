@@ -7,10 +7,13 @@ Nothing here reads the camera or decides a state change. drive.wheel_command pic
 Conventions: lane_x is the lane center at the lookahead row, -1 (left image edge) .. 1 (right image edge). steering
 is a wheel speed difference, positive turns right. Speeds are fractions of the motor range, -1..1.
 
-Lane following (update): a PD controller on lane_x plus a curve feedforward.
-  steering = SCHEDULE * (KP * lane_x + clamp(KD * d(lane_x)/dt, -D_MAX, D_MAX)) + feedforward
-  - P term: KP * lane_x steers toward the lane center.
-  - D term: derivative of a smoothed lane_x (exponential average with weight D_SMOOTHING) over the step time dt,
+Lane following (update): a PD controller on the predicted lane_x plus a curve feedforward.
+  steering = SCHEDULE * (KP * ahead + clamp(KD * d(ahead)/dt, -D_MAX, D_MAX)) + feedforward
+  - Prediction: the camera shows the effect of a steering command only about PREDICT_STEPS steps later, so
+    ahead = lane_x - PREDICT_GAIN * sum(steering * dt over the last PREDICT_STEPS commands), the lane_x the robot
+    will see once the commands already sent have acted. Steering on the old picture corrected too late and swung.
+  - P term: KP * ahead steers toward the lane center.
+  - D term: derivative of a smoothed ahead (exponential average with weight D_SMOOTHING) over the step time dt,
     limited to +-STEERING_D_MAX, damps the swing around the center.
   - Gain scheduling: SCHEDULE = REF_SPEED / max(speed, REF_SPEED) shrinks P and D above the speed the gains were
     tuned at, because a correction moves a faster robot further before the next frame.
@@ -82,7 +85,9 @@ class Controller(object):
         self.baseline = baseline    # stock JetBot style for the comparison run: plain P, constant speed
         self.use_curve = use_curve  # False: our steering at the baseline speed
         self.lane_x = 0.0
-        self.d_lane_x = None        # smoothed lane_x, only for the D term
+        self.ahead = 0.0            # predicted lane_x (see update), for the log
+        self.sent = []              # steering * dt of the last PREDICT_STEPS commands, oldest first
+        self.d_lane_x = None        # smoothed predicted lane_x, only for the D term
         self.steering = 0.0
         self.speed = config.SPEED_SHARP  # start at the slowest speed that moves the robot, then ramp up
 
@@ -131,15 +136,18 @@ class Controller(object):
             self.speed = config.BASELINE_SPEED
             return self.wheels()
         self.lane_x = lane_x
-        # D on a smoothed lane_x: on the raw value every frame-to-frame jump was a steering jerk
+        # the camera still shows the road from before the last commands: steer on where lane_x will be
+        self.ahead = lane_x - config.PREDICT_GAIN * sum(self.sent)
+        # D on a smoothed value: on the raw value every frame-to-frame jump was a steering jerk
         last = self.d_lane_x
-        self.d_lane_x = lane_x if last is None else last + config.D_SMOOTHING * (lane_x - last)
+        self.d_lane_x = self.ahead if last is None else last + config.D_SMOOTHING * (self.ahead - last)
         change = 0.0 if last is None else (self.d_lane_x - last) / dt
         # gain scheduling: the faster the robot, the more a correction moves it before the next frame
         schedule = config.STEERING_REF_SPEED / max(self.speed, config.STEERING_REF_SPEED)
         damping = clamp(config.STEERING_KD * change, -config.STEERING_D_MAX, config.STEERING_D_MAX)
-        wanted = schedule * (config.STEERING_KP * lane_x + damping) + self.feedforward(curve_probs, curve_dir)
+        wanted = schedule * (config.STEERING_KP * self.ahead + damping) + self.feedforward(curve_probs, curve_dir)
         self.steering = limit_change(wanted, self.steering, config.STEERING_RATE, config.STEERING_RATE, dt)
+        self.remember(dt)
         if self.use_curve:
             target = self.target_speed(curve_probs, lane_x)
             if speed_limit is not None:
@@ -157,7 +165,12 @@ class Controller(object):
         turn = self.curve_turn(curve_probs, curve_dir)
         if turn != 0.0 and (self.steering * turn <= 0.0 or abs(self.steering) < abs(turn)):
             self.steering = limit_change(turn, self.steering, config.STEERING_RATE, config.STEERING_RATE, dt)
+        self.remember(dt)
         return self.wheels()
+
+    def remember(self, dt):
+        """Keeps the steering command just sent (times dt, the time it acts) for the prediction in update"""
+        self.sent = (self.sent + [self.steering * dt])[-config.PREDICT_STEPS:]
 
     def avoid(self, phase, side, elapsed):
         """Returns (left, right) for a swerve phase (decision.avoid_action).

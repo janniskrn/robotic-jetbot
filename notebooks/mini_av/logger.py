@@ -17,7 +17,7 @@ import config
 COLUMNS = ['time', 'dt', 'mode', 'lane_visible', 'lane_x', 'p_straight', 'p_gentle', 'p_sharp',
            'curve_dir', 'curve_class', 'steering', 'speed', 'left', 'right', 'battery_v', 'inference_ms',
            'cup_visible', 'cup_row', 'cup_x', 'lane_aligned', 'tape_angle', 'band_x', 'band_row', 'band_cm', 'bands',
-           'phase', 'tape_row', 'lot_visible', 'lot_x', 'lot_row', 'lot_pixels']
+           'phase', 'tape_row', 'lot_visible', 'lot_x', 'lot_row', 'lot_pixels', 'lane_x_ahead', 'wait_ms', 'act_ms']
 
 
 class RunLogger(object):

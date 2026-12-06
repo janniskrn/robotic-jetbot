@@ -133,14 +133,15 @@ def halt_reason(previous_state, decision):
 
 def step_values(t, dt, state, percept, decision, controller, left, right, volts):
     """Returns the values of one control step as a dict keyed like logger.COLUMNS: time, dt, state, the percept
-    (lane, curve probabilities, cup and lot measurements), the controller's steering and speed, the wheel commands
-    and the battery voltage. phase is the sub-phase of the state (swerve, stop, parking or leaving phase), band_*
-    the cup the decision looks at (band_cm: its distance in cm). Values that do not exist are None."""
+    (lane, curve probabilities, cup and lot measurements), the controller's steering, speed and predicted lane_x,
+    the wheel commands and the battery voltage. phase is the sub-phase of the state (swerve, stop, parking or leaving
+    phase), band_* the cup the decision looks at (band_cm: its distance in cm). Values that do not exist are None."""
     probs = percept['curve_probs']
     ahead = cup_ahead(percept)  # the cup the decision looks at
     return dict(time=t, dt=dt, mode=state, lane_visible=percept['lane_visible'], lane_x=percept['lane_x'],
                 p_straight=probs[0], p_gentle=probs[1], p_sharp=probs[2], curve_dir=percept['curve_dir'],
                 curve_class=percept['curve_class'], steering=controller.steering, speed=controller.speed,
+                lane_x_ahead=controller.ahead,
                 left=left, right=right, battery_v=volts, inference_ms=percept['inference_ms'],
                 cup_visible=percept['cup_visible'], cup_row=percept['cup_row'], cup_x=percept['cup_x'],
                 lane_aligned=int(percept['lane_aligned']), tape_angle=percept['tape_angle'],
@@ -215,10 +216,12 @@ def run(name, seconds, baseline=False, use_curve=True, stop_event=None, stop_onl
             if stop_event is not None and stop_event.is_set():
                 reason = 'stopped by hand'
                 break
+            waited = time.time()
             frame = wait_for_new_frame(camera, frame)
             now = time.time()
             dt, last = max(now - last, 1e-3), now
             percept = perception.observe(frame)  # perception: what the camera shows
+            seen = time.time()
             if now - last_saved >= 1.0 / RECORD_HZ:
                 last_saved = now
                 try:
@@ -267,7 +270,10 @@ def run(name, seconds, baseline=False, use_curve=True, stop_event=None, stop_onl
                 with watchdog.lock:  # one thread at a time writes to the motors
                     robot.set_motors(left, right)
                 watchdog.feed()
+            acted = time.time()
             values = step_values(now - start, dt, state, percept, decision, controller, left, right, battery.check())
+            # where the step time goes: waiting for the frame, and from the percept to the motor command
+            values.update(wait_ms=(now - waited) * 1000.0, act_ms=(acted - seen) * 1000.0)
             log.step(**values)
             if on_step is not None:
                 on_step(frame, dict(values, direction=decision.direction, pass_side=decision.pass_side(),

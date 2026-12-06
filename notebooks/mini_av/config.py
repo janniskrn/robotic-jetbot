@@ -37,7 +37,7 @@ CURVE_SHARP_FALL = 0.6        # weight while a sharp class falls: at 0.3 the fee
 
 # Steering: PD on the lane center, lane_x -1 (left edge) .. 1 (right edge), plus a curve feedforward
 STEERING_KP = 0.15      # wheel speed difference per unit of lane_x (0.35 made the robot swing)
-STEERING_KD = 0.06      # per unit of lane_x change per second (damping; 0.03 let the swing grow at 0.39)
+STEERING_KD = 0.03      # per unit of lane_x change per second (damping; 0.06 swung on straights)
 D_SMOOTHING = 0.5       # weight of the new lane_x in the smoothed value the D term uses (P stays on the raw value)
 STEERING_D_MAX = 0.04   # largest turn the D term may add: its spikes at curve exits and rejoins drove the wobble
 FEEDFORWARD_GENTLE = 0.015  # base turn in a gentle curve (times the curve model's probability)
@@ -46,6 +46,8 @@ FEEDFORWARD_MIN_DIR = 0.2   # |curve_dir| below which the curve's direction is u
 FEEDFORWARD_MAX_INSIDE = 0.10  # lane_x toward the outside of the curve from which no feedforward is added
 STEERING_REF_SPEED = 0.32  # speed the gains were tuned at; at higher speeds they shrink by REF/speed
 STEERING_RATE = 2.0     # maximum change of the steering command per second
+PREDICT_STEPS = 6       # steps from a steering command until the camera shows its effect (about 0.3 s)
+PREDICT_GAIN = 9.0      # lane_x change per second per unit of steering (fitted on the logs)
 MOTOR_TRIM = -0.01      # added to the left wheel, subtracted from the right: the left motor is stronger
 
 # Speed: speed per curve class, blended by the curve model's probabilities
