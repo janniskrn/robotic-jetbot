@@ -30,6 +30,8 @@ dataset*/
 dataset*
 snapshots
 
+!pictures-finals/*
+
 # Trained models and TensorRT engines
 *.pth
 *.pt
