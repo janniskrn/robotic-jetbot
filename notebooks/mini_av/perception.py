@@ -18,7 +18,8 @@ Percept dictionary (positions: x -1 = left image edge, 0 = center, 1 = right edg
 image; a "visible" value is a probability 0..1):
   lane_visible   probability 0..1 that a drivable lane is in view (sigmoid of the lane model logit)
   lane_x         lane center at the lookahead row, -1..1, clamped; meaningful only while lane_visible is high
-  curve_probs    [p_straight, p_gentle, p_sharp], each 0..1, sum 1, smoothed with config.CURVE_SMOOTHING
+  curve_probs    [p_straight, p_gentle, p_sharp], each 0..1, sum 1, smoothed with config.CURVE_SMOOTHING (a falling
+                 sharp class with config.CURVE_SHARP_FALL)
   curve_dir      bend direction -1..1 = p_right - p_left of the curve model: negative left, positive right,
                  near 0 when the direction is unclear
   curve_class    'straight', 'gentle' or 'sharp': the most probable entry of curve_probs
@@ -50,7 +51,7 @@ import cup_mask
 import lane_mask
 import park_mask
 from safety import wait_for_new_frame
-from vision import CURVE_CLASSES, build_model, preprocess, split_curve_probs
+from vision import CURVE_CLASSES, CURVE_MODEL_CLASSES, build_model, preprocess, split_curve_probs
 
 WARMUP_FRAMES = 5  # model calls with the motors off before driving: the first call is slow
 
@@ -118,14 +119,18 @@ class Perception(object):
         """Returns the percept dictionary for one frame (every key is described in the module docstring).
         Runs the lane model on every call; the curve, obstacle and park models and the lot mask run only on their
         frame intervals and otherwise keep their last result. The curve probabilities are an exponential moving
-        average: p = p + CURVE_SMOOTHING * (new - p). Sigmoids turn the visible logits into probabilities."""
+        average: p = p + CURVE_SMOOTHING * (new - p), with CURVE_SHARP_FALL instead when a sharp class falls,
+        then scaled to sum 1. Sigmoids turn the visible logits into probabilities."""
         start = time.time()
         image = preprocess(frame).unsqueeze(0).cuda().half()
         lane = self.lane_model(image)[0].float()
         if self.curve_on and self.frame_count % config.CURVE_EVERY == 0:
             new = torch.softmax(self.curve_model(image)[0].float(), 0).tolist()
-            self.curve_model_probs = [old + config.CURVE_SMOOTHING * (n - old)
-                                      for old, n in zip(self.curve_model_probs, new)]
+            # a falling sharp class follows faster: at a curve exit the feedforward ends with the curve
+            probs = [old + (config.CURVE_SHARP_FALL if name.startswith('sharp') and n < old
+                            else config.CURVE_SMOOTHING) * (n - old)
+                     for name, old, n in zip(CURVE_MODEL_CLASSES, self.curve_model_probs, new)]
+            self.curve_model_probs = [p / sum(probs) for p in probs]
         if self.obstacle_model is not None and self.frame_count % config.OBSTACLE_EVERY == 1:  # between curve frames
             self.cup = self.obstacle_model(image)[0].float().tolist()
         self.frame_count += 1

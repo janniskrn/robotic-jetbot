@@ -32,6 +32,8 @@ LOT_EVERY = 2                 # look for the parking lot every Nth frame unless 
                               # mask and the park model on every frame slowed the loop from 0.056 to 0.060 s (90 %:
                               # 0.058 to 0.069) and the robot wobbled
 CURVE_SMOOTHING = 0.3         # weight of a new curve prediction in the running average (single frames flickered)
+CURVE_SHARP_FALL = 0.6        # weight while a sharp class falls: at 0.3 the feedforward outlasted the curve and
+                              # turned the robot to the inside of the exit
 
 # Steering: PD on the lane center, lane_x -1 (left edge) .. 1 (right edge), plus a curve feedforward
 STEERING_KP = 0.15      # wheel speed difference per unit of lane_x (0.35 made the robot swing)
