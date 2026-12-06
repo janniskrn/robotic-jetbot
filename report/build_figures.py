@@ -110,7 +110,7 @@ def approach():
 
 
 def state_machine():
-    fig, ax = canvas(11.2, 5.4)
+    fig, ax = canvas(11.2, 5.8)  # room above the top row for the park-again arc
     pos = {
         'LEAVE_PARKING': (1.4, 4.9), 'STOP': (4.4, 4.9), 'PARKING': (7.7, 4.9), 'HALT': (10.1, 4.9),
         'ROAD_FOLLOWING': (4.4, 3.4), 'SLOW_DOWN': (7.7, 3.4),
@@ -120,11 +120,13 @@ def state_machine():
     for name, (x, y) in pos.items():
         box(ax, x, y, 2.3 if len(name) > 13 else 1.9, 0.55, name, [], color=color.get(name, ORANGE), size=8)
 
-    def edge(a, b, text='', offset=(0, 0), da=(0, 0), db=(0, 0)):
+    def edge(a, b, text='', offset=(0, 0), da=(0, 0), db=(0, 0), rad=0.0):
         (xa, ya), (xb, yb) = pos[a], pos[b]
-        arrow(ax, (xa + da[0], ya + da[1]), (xb + db[0], yb + db[1]), text, offset=offset, size=6.5)
+        arrow(ax, (xa + da[0], ya + da[1]), (xb + db[0], yb + db[1]), text, rad=rad, offset=offset, size=6.5)
 
     edge('LEAVE_PARKING', 'ROAD_FOLLOWING', 'lane found', da=(0.5, -0.28), db=(-0.9, 0.28), offset=(-0.35, -0.1))
+    edge('LEAVE_PARKING', 'PARKING', 'park again (squared up)', da=(0.4, 0.28), db=(-0.4, 0.28), rad=-0.12,
+         offset=(0, 0.33))  # an arc over STOP
     edge('ROAD_FOLLOWING', 'STOP', 'cup close\n(stop mode)', da=(-0.3, 0.28), db=(-0.3, -0.28), offset=(-0.55, 0))
     edge('STOP', 'ROAD_FOLLOWING', 'cup gone', da=(0.3, -0.28), db=(0.3, 0.28), offset=(0.45, 0))
     edge('ROAD_FOLLOWING', 'SLOW_DOWN', 'sharp curve, cup ahead,\nlot seen (armed)', da=(1.15, 0.1),

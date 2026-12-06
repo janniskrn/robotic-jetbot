@@ -46,6 +46,7 @@ const EDGES = [
   ['ROAD_FOLLOWING', 'PARKING'], ['SLOW_DOWN', 'PARKING'], ['PARKING', 'ROAD_FOLLOWING'], ['PARKING', 'HALT'],
   ['IDLE', 'LEAVE_PARKING'], ['LEAVE_PARKING', 'ROAD_FOLLOWING', { x: 150, y: 270 }],
   ['LEAVE_PARKING', 'HALT', { x: 380, y: 410 }], ['LEAVE_PARKING', 'LINE_RECOVERY'],
+  ['LEAVE_PARKING', 'PARKING', { x: 185, y: 100 }],  // park again; the curve keeps 8 px from every other box
   ['HALT', 'IDLE', { x: 350, y: 560 }],
 ];
 

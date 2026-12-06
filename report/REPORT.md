@@ -29,7 +29,7 @@ From the tasks in the project guide we worked on four:
   in the sharp curve.
 - Task 2, collision avoidance: drive around a cup in the lane and get back into the lane without manual help
   (`ROAD_FOLLOWING -> OBSTACLE_AVOIDANCE -> ROAD_RECOVERY -> ROAD_FOLLOWING`).
-- Task 5, parking: park in the lot and drive out of it again, in both driving directions.
+- Task 5, parking: park in the lot and drive out of it again, in both driving directions, with a retry.
 - Task 6, state machine: one program with explicit states, each with an entry condition, an action, an exit
   condition and a priority.
 
@@ -96,7 +96,7 @@ what to change next. Almost every change went through the same cycle:
 2. Explain. In the cockpit, the run logs and the saved camera frames we looked for the reason: what did the robot
    see at that moment, which state and phase was it in, and which value triggered the decision?
 3. Change. Only one small change at a time. Before it went to the track, an offline check replayed logged runs and
-   frames through the decision and control code (157 checks at the end of the project).
+   frames through the decision and control code (173 checks at the end of the project).
 4. Test, with a new run on the track.
 5. Rate. If the robot drove better we kept the change, otherwise we reverted it.
 
@@ -145,15 +145,18 @@ in PyTorch down to 10.6 ms, with the same outputs.
 ## 5.2 Adaptive Road Following (Task 1)
 
 The robot steers toward the lane center at a fixed lookahead row. The steering is a PD controller with gain
-scheduling and a curve feedforward:
+scheduling and a curve feedforward, and it acts on a prediction of the lane position:
 
 ```
-steering = schedule * (KP * lane_x + clamp(KD * d(lane_x)/dt, -0.04, 0.04)) + feedforward
+ahead    = lane_x - 9.0 * (sum of steering * dt over the last 6 commands)
+steering = schedule * (KP * ahead + clamp(KD * d(ahead)/dt, -0.04, 0.04)) + feedforward
 schedule = 0.32 / speed        (for speeds above 0.32)
 speed    = min(curve speed, steering speed)
 ```
 
-- The P term (KP 0.15) steers toward the center, the D term (KD 0.06) damps the swing.
+- The P term (KP 0.15) steers toward the center, the D term (KD 0.03) damps the swing.
+- Prediction: the camera shows the effect of a steering command only about 0.3 s (6 frames) later, so P and D act
+  on `ahead`, the lane position the robot will see once the commands it has already sent have acted.
 - Gain scheduling: at a higher speed the same correction moves the robot further before the next frame arrives, so
   the gains get smaller with speed.
 - Curve feedforward: in a curve the robot needs a constant turn. The curve model supplies it as a base turn into
@@ -170,11 +173,22 @@ The direction of the feedforward caused the next problem. At first we took it fr
 sharp curve `lane_x` was sometimes close to zero and flipped its sign, and then the feedforward steered the wrong
 way. We retrained the curve model with five classes, so the direction now comes from perception.
 
-The last thing we worked on was a wobble when the robot came out of a curve or a maneuver. In the logs we saw that
-exactly in these moments the D term made short peaks of up to 0.11, about twice as large as the P term. A cap of
-0.04 on the D term brought the worst swing after a maneuver down from 0.57 to 0.29. We also tested three other
-steering changes on the track (a longer D window, a feedforward that fades out, a minimum wheel speed), but none of
-them helped, and we reverted all three.
+Then we worked on a wobble when the robot came out of a curve or a maneuver. In the logs we saw that exactly in
+these moments the D term made short peaks of up to 0.11, about twice as large as the P term. A cap of 0.04 on the
+D term brought the worst swing after a maneuver down from 0.57 to 0.29. We also tested three other steering changes
+on the track (a longer D window, a feedforward that fades out, a minimum wheel speed), but none of them helped, and
+we reverted all three.
+
+The last change came from a swing on the straight between the two sharp curves. There `lane_x` moved mostly because
+of the robot's own steering, and the camera shows that steering late. We measured the delay with a motion test: the
+robot drives straight while the turn command jumps in steps, and the saved frames show when the image starts to
+turn. It started to turn 147 ms after the command and had made half of the change after 252 ms (median of three
+steps). Only 40-60 ms of this is our software, the rest is the motors and the camera. With KD 0.06 the D term fed
+this old steering back into the new command. We halved KD to 0.03 and let P and D act on the predicted lane
+position. On the logged runs the prediction was 25 % closer to the `lane_x` six steps later than the current value
+(mean error 0.103 against 0.138). In a clockwise test run the largest swing from the lane center dropped from about
+0.43 to 0.33. The overall wobble (standard deviation of `lane_x`, 0.11) stayed about the same, and at two curve
+exits the robot now swung a little outward.
 
 ## 5.3 Obstacle Avoidance and Recovery (Task 2)
 
@@ -226,10 +240,13 @@ the cockpit ("Park at next lot"), and the robot then parks at the next lot it se
 Like in the obstacle maneuver, each phase ends on a camera mark:
 
 - Parking: pass beside the lot with lane following, brake, turn toward the lot in one move, make a small adjustment
-  if the lane line behind it is more than 5 degrees off square, drive in while holding the heading, and stop when
-  the top of the "P" reaches a fixed image row.
+  if the lane line behind it is more than 5 degrees off square, measure how far the robot is off the lot's center
+  line and correct it sideways if needed, drive in while steering on the lot's middle, and stop when the top of the
+  "P" reaches a fixed image row.
 - Leaving: back out straight, steered on the angle of the lane line, square up to it, turn onto the lane (slower
   once the lane comes into view), and make small corrections until lane following takes over.
+- Park again, the retry: a run that starts parked backs out, squares up and parks again from the centering step.
+  The cockpit has a button for it, and we also used it to test parking without driving a lap first.
 
 ![Parking (P1-P4) and leaving (L1-L4) in the robot's own camera frames](images/fig_parking.png){width=85%}
 
@@ -240,21 +257,48 @@ Our first version had a long correction routine after the turn into the lot (tur
 parking slow and hard to predict. We replaced it with one steady turn plus the small adjustment, and after that the
 robot parked more precisely and more reliably than before.
 
+It now stood inside the lot every time, but often too far to the left or to the right. We measure this with the
+lot's middle: in every image row where the tape spans the lot, the point halfway between its leftmost and its
+rightmost tape pixel lies on the lot's center line, and the median over these rows is the lot's middle (image x,
+-1 at the left edge to 1 at the right edge). Parked perfectly, the robot reads -0.03 to +0.03. In eight parks
+before the fix it read between 0.08 and 0.5 off. The logs showed three causes, and we fixed each of them:
+
+- On the left side the pass beside the lot was too long, so the robot turned in past the lot. The pass there now
+  takes 1.3 s instead of 1.55 s.
+- The turn did not always end at the same place sideways, and nothing corrected that. After squaring up, the robot
+  now stands still and reads its offset from the lot's center line. If it is more than 0.06 off, it turns 30
+  degrees away from the side it has to go to, backs up for a time that grows with the offset, squares up again and
+  measures again, at most twice. Unlike the old correction routine, this only runs when the measurement says the
+  robot is off.
+- While driving in, the robot held its heading only as long as the lane line behind it was in view, then drove
+  straight on and drifted up to 0.3 sideways. It now steers on the lot's middle all the way in. At this low speed
+  the inner wheel would stall, so the steering only speeds up the outer wheel.
+
+One test in the evening failed. In the dim light the camera's white balance turned the floor bluish and the tape a
+pale yellow-green, the mask found no tape at all, and the robot lost the lot while backing out. While parking is
+armed or under way, the mask now also accepts a pixel that is clearly more yellow than the floor around it. On the
+recorded evening frames this finds the lot, and on 642 frames without a lot it found no extra tape. Lane following
+does not use this test, so it is not affected.
+
 ## 5.5 State Machine (Task 6)
 
-![State machine with the main transitions](images/fig_state_machine.png){width=100%}
+\small
 
 | State | Priority | Entry | Action | Exit |
-| :-------------------------------- | :-------- | :------------------- | :----------------- | :--------------------- |
+| :------------------------------ | :------ | :---------------------- | :------------------- | :------------------------- |
 | HALT | 1 | battery low, camera frozen, STOP, lane not found, parked | motors off, reason shown in the cockpit | end of run |
 | OBSTACLE_AVOIDANCE | 2 | cup in the lane within 28 cm | brake, turn out, arc, turn in | lane found -> ROAD_RECOVERY |
 | ROAD_RECOVERY | 2 | maneuver done | steer back to the lane center | lane centered -> ROAD_FOLLOWING; new cup -> OBSTACLE_AVOIDANCE |
 | LINE_RECOVERY | 2 | lane lost for 0.5 s, or a phase at its time limit | undo, sweep, search | lane found -> ROAD_FOLLOWING; not found -> HALT |
 | STOP | 3 | stop mode: cup in the lane within 40 cm | brake, wait, back up if too close | cup gone -> ROAD_FOLLOWING |
-| PARKING | 3 | parking armed and the lot near | pass, brake, turn, align, enter | P reached -> HALT (parked) |
-| LEAVE_PARKING | 3 | run started inside the lot | back, align, turn, square | lane found -> ROAD_FOLLOWING |
+| PARKING | 3 | parking armed and the lot near, or park again | pass, brake, turn, align, center (sideways correction if off), enter | P reached -> HALT (parked) |
+| LEAVE_PARKING | 3 | run started inside the lot | back, align, turn, square | lane found -> ROAD_FOLLOWING; park again: squared up -> PARKING |
 | SLOW_DOWN | 4 | sharp curve, cup ahead within 65 cm, or lot seen while armed | lane following at the low speed | condition gone -> ROAD_FOLLOWING |
 | ROAD_FOLLOWING | 5 | start, or a maneuver finished | PD steering, speed by curvature | entry of another state |
+
+\normalsize
+
+![State machine with the main transitions](images/fig_state_machine.png){width=100%}
 
 In every frame only the handler of the current state runs. The longer states are sequences of phases, and each
 phase ends on a camera mark and has a time limit. If the mark never comes, the robot searches for the lane or stops,
@@ -290,8 +334,9 @@ constant speed.
 
 With the curve model our robot drove the full minute in
 both directions, at about 0.38 on the straights and 0.33-0.34 in the sharp curve, while the version without the
-curve model lost the lane in the sharp counterclockwise curve after 10.9 s. In later runs the cap on the D term
-reduced the wobble after curves and maneuvers further (section 5.2).
+curve model lost the lane in the sharp counterclockwise curve after 10.9 s. These runs were made with an earlier
+version of the controller: the cap on the D term, the lower KD and the prediction came later (section 5.2), and we
+did not repeat this comparison with the final version.
 
 ## Task 2: Obstacle avoidance
 
@@ -305,8 +350,17 @@ In the final runs the robot swerved 7 times per run and came back onto the lane 
 
 ## Task 5: Parking
 
-In our final tests the robot parks precisely and reliably inside the lot and drives out of it again, in both
-driving directions and without help.
+Before the centering (section 5.4), eight parks stopped with the lot's middle between 0.08 and 0.5 off; parked
+perfectly, the robot reads -0.03 to +0.03. We tested the final version with three runs:
+
+| Test | Offset after squaring up | Sideways correction | End |
+| :------------------------------------------- | :--------- | :------------------------ | :-------------------------- |
+| clockwise: leave the lot, one lap, park | 0.02 | none | parked, lot middle -0.06 |
+| counterclockwise: leave the lot, one lap, park | 0.27 | once, then 0.03 | parked, lot middle -0.03 |
+| park again, starting from the perfect position | 0.02 | none | parked where it had started |
+
+All three parked inside the lines without help, about 1 cm short of the perfect position. Leaving the lot works in
+both directions.
 
 ![The robot parked in the lot](images/parked.jpg){width=50%}
 
@@ -333,8 +387,9 @@ turn plus a small adjustment worked better than a long correction routine for pa
 runs saved us from several mistakes before they reached the track, for example from a retrained lane model with a
 constant offset that would have pulled the robot to one side.
 
-This version still has limits. The color masks depend on the light, and in dim evening light the lot tape was the
-hardest to see. The wobble after curves is smaller, but it is not gone.
+This version still has limits. The color masks depend on the light: in dim evening light the lot tape needed a
+second test, which we checked on recorded frames but have not driven in the dark yet. The wobble after curves is
+smaller, but it is not gone, and the robot parks about 1 cm short of the perfect position.
 
 # 8. Individual Contribution Statement
 

@@ -250,7 +250,7 @@ Traffic signs, intersections and adaptive cruise control are not part of this ve
     tasks = [("Task 1", "Adaptive road following", "Stable steering with our own control layer; faster on the "
               "straights, slower in the sharp curve"),
              ("Task 2", "Collision avoidance", "Around a cup and back into the lane, without manual help"),
-             ("Task 5", "Parking", "Park in the lot and drive out again, in both driving directions"),
+             ("Task 5", "Parking", "Park in the lot and drive out again, in both driving directions, with a retry"),
              ("Task 6", "State machine", "One program, nine explicit states, each with entry, action, exit "
               "and priority")]
     x, y = 664, 160
@@ -331,7 +331,7 @@ def s05_approach(prs):
               "From outside you see that the robot does something wrong, almost never why.", notes="""
 We had no fixed design at the start. Almost every change went through the same cycle: observe on the track, explain
 the cause, make one small change, test it, and keep it or revert it. Before a change went to the track, an offline
-check replayed logged runs through the decision and control code; at the end that was 157 checks.
+check replayed logged runs through the decision and control code; at the end that was 173 checks.
 For a long time the explain step was the hard one. That changed when we built the web cockpit: the robot's view, its
 detections and its state on one screen. From then on most of our improvements came out of the cockpit.
 An example: sometimes the robot did not come back to its lane after a cup and drove off diagonally. On the track it
@@ -339,7 +339,7 @@ looked random. In the cockpit we saw that it took the tape on the other side of 
 the arc around the cup must turn back about 90 degrees before any line may end it.""")
     picture(s, os.path.join(FIG, "fig_approach.png"), PAD, 160, w=540)
     text(s, PAD, 376, 540, 90, ["Every change went once around this cycle: **one small change at a time**.",
-                                "Before the track, **157 offline checks** replayed logged runs and frames through "
+                                "Before the track, **173 offline checks** replayed logged runs and frames through "
                                 "decision and control."], size=16.5, gap=8)
     picture(s, os.path.join(PHOTO, "cockpit-cup.png"), 636, 156, w=580, border=True)
     caption(s, 636, 482, 580, "The cockpit during a swerve: robot view, overlay, state, values")
@@ -387,32 +387,42 @@ Steering is a PD controller. P steers toward the lane center, D damps the swing.
 smaller at higher speed, because the same correction moves the robot further before the next frame arrives.
 In a curve the robot needs a constant turn, so the curve model gives a feedforward into the curve. The curve
 probabilities also blend the speed: 0.40 on the straight, 0.35 gentle, 0.31 sharp.
-It took three attempts. Full PID with smoothing swung with growing amplitude; the mask showed the lane model was
+It took four attempts. Full PID with smoothing swung with growing amplitude; the mask showed the lane model was
 right, the cause was the delay we added, so we went back to plain PD. Then the feedforward direction came from the
-sign of lane_x, which flips near zero in the sharp curve, so we retrained the curve model with five classes. Last,
-a wobble after curves: the D term peaked at twice the P term, and a cap of 0.04 halved the worst swing.""")
-    code = ["steering = schedule * (KP * lane_x", "           + clamp(KD * d(lane_x)/dt, -0.04, 0.04))",
-            "           + feedforward", "", "schedule = 0.32 / speed     # speeds above 0.32",
+sign of lane_x, which flips near zero in the sharp curve, so we retrained the curve model with five classes. Then
+a wobble after curves: the D term peaked at twice the P term, and a cap of 0.04 halved the worst swing.
+Last, a swing on the straight between the sharp curves. We measured how late the robot sees its own steering: the
+image starts to turn 147 milliseconds after a command and is halfway after 252. The D term fed that old steering
+back, so we halved KD and let P and D act on the lane position predicted from the commands already sent. The largest
+swing went from 0.43 to 0.33; the overall wobble stayed about the same.""")
+    code = ["ahead    = lane_x - 9.0 * sum(steering * dt, last 6)",
+            "steering = schedule * (KP * ahead",
+            "           + clamp(KD * d(ahead)/dt, -0.04, 0.04))",
+            "           + feedforward",
+            "schedule = 0.32 / max(speed, 0.32)",
             "speed    = min(curve speed, steering speed)"]
-    rect(s, PAD, 160, 600, 176, RAISE, RULE)
-    text(s, PAD + 18, 172, 570, 160, code, size=16, color=INK, font=MONO)
-    pts = ["**P** (KP 0.15) steers toward the center; **D** (KD 0.06) damps the swing.",
-           "**Gain scheduling:** faster means a smaller correction per frame.",
+    rect(s, PAD, 160, 600, 156, RAISE, RULE)
+    text(s, PAD + 18, 172, 570, 140, code, size=16, color=INK, font=MONO)
+    pts = ["**P** (KP 0.15) steers toward the center; **D** (KD 0.03) damps the swing.",
+           "**Prediction:** the camera shows steering about 0.3 s late, so P and D act on `ahead`.",
            "**Feedforward:** a base turn into the curve, weighted by gentle and sharp, direction from the "
            "curve model.",
            "**Speed by curvature:** 0.40 straight, 0.35 gentle, 0.31 sharp; slow while steering hard."]
     text(s, 696, 160, 520, 180, pts, size=16.5, gap=8)
-    y = 358
+    y = 330
     text(s, PAD, y, 600, 20, "What failed first", size=12.5, color=FAINT, font=MONO, bold=True, caps=True, spacing=150)
-    chain(s, PAD, y + 26, W - 2 * PAD, 74, "PID with a filter on the lane position: the robot swung wider and wider.",
+    chain(s, PAD, y + 24, W - 2 * PAD, 72, "PID with a filter on the lane position: the robot swung wider and wider.",
           "Not the model (the mask agreed on the same frames): smoothing and the I term added delay.",
-          "Back to plain PD.", size=15)
-    chain(s, PAD, y + 108, W - 2 * PAD, 74, "In the sharp curve the feedforward sometimes steered the wrong way.",
+          "Back to plain PD.", size=14)
+    chain(s, PAD, y + 102, W - 2 * PAD, 72, "In the sharp curve the feedforward sometimes steered the wrong way.",
           "Direction came from the sign of `lane_x`, which flips near zero there.",
-          "Curve model retrained with 5 classes: the direction comes from perception.", size=15)
-    chain(s, PAD, y + 190, W - 2 * PAD, 74, "A wobble when leaving a curve or a maneuver.",
+          "Curve model retrained with 5 classes: the direction comes from perception.", size=14)
+    chain(s, PAD, y + 180, W - 2 * PAD, 72, "A wobble when leaving a curve or a maneuver.",
           "The D term made short peaks up to 0.11, about twice the P term.",
-          "D capped at 0.04: worst swing after a maneuver **0.57 to 0.29**.", size=15)
+          "D capped at 0.04: worst swing after a maneuver **0.57 to 0.29**.", size=14)
+    chain(s, PAD, y + 258, W - 2 * PAD, 72, "A swing on the straight between the sharp curves.",
+          "The robot sees its steering about 0.3 s late (measured 147 / 252 ms): D fed the old steering back.",
+          "KD 0.06 to 0.03, P and D on the predicted `lane_x`: largest swing **0.43 to 0.33**.", size=14)
 
 
 def s08_avoidance(prs):
@@ -483,23 +493,29 @@ To find the lot, a yellow mask looks for tape that is brighter and more yellow t
 color threshold took sunlit floor and wooden chair legs for tape, so the park model now decides whether the shape is
 the lot, and the mask gives its exact position. Parking is armed with a button in the cockpit.
 These are the robot's own frames. Parking: pass beside the lot, brake, turn in one move, a small adjustment if the
-lane line is more than 5 degrees off square, drive in holding the heading, and stop when the P reaches a fixed row.
-We took that row from a frame where we had placed the robot by hand in the perfect position.
-Leaving: back out steered on the lane line, square up, turn onto the lane, and lane following takes over.
-Our first version had a long correction routine after the turn. One steady turn plus a small adjustment was more
-precise and more reliable.""")
+lane line is more than 5 degrees off square. Then it stands still and measures how far it is off the lot's center
+line; if more than 0.06, it turns 30 degrees away and backs up sideways, at most twice. It drives in steering on the
+lot's middle, and stops when the P reaches a fixed row. We took that row from a frame where we had placed the robot
+by hand in the perfect position.
+Leaving: back out steered on the lane line, square up, turn onto the lane, and lane following takes over. Park
+again is the retry: from the lot it backs out, squares up and parks again.
+Our first version had a long correction routine after the turn; one steady turn plus a small adjustment was better.
+After that the robot was inside the lot but often too far left or right, up to 0.5 off the center line. With the
+measurement and the sideways correction, three of three test parks ended within 0.06, about 1 cm short.""")
     picture(s, os.path.join(FIG, "fig_parking.png"), PAD, 156, w=640)
     caption(s, PAD, 530, 640, "The robot's frames: parking P1-P4, leaving L1-L4; dashed line = target row")
     picture(s, os.path.join(PHOTO, "parked.jpg"), 736, 156, w=480, border=True)
     caption(s, 736, 520, 480, "Parked: inside the lines, the P ahead")
-    text(s, PAD, 560, 560, 90, ["**Park:** pass, brake, one turn, adjust if > 5 degrees off square, enter holding "
-                                "the heading, stop when the P reaches its row.",
-                                "**Leave:** back out on the lane line, square up, turn onto the lane."],
-         size=15.5, gap=6)
+    text(s, PAD, 556, 580, 110, ["**Park:** pass, brake, one turn, square up, center on the lot (slide sideways if "
+                                 "> 0.06 off), enter steering on its middle, stop when the P reaches its row.",
+                                 "**Leave:** back out on the lane line, square up, turn onto the lane.",
+                                 "**Park again** (retry): back out, square up, park again."],
+         size=15.5, gap=5)
     rect(s, 664, 556, 552, 96, OK_SOFT, RULE)
-    text(s, 680, 564, 520, 16, "Simpler won", size=11.5, color=OK, font=MONO, bold=True, caps=True, spacing=100)
-    text(s, 680, 584, 524, 64, "A long correction routine after the turn (turn back, shift, turn again) became "
-         "one steady turn plus a small adjustment: faster and more precise.", size=15.5)
+    text(s, 680, 564, 520, 16, "Centered in the lot", size=11.5, color=OK, font=MONO, bold=True, caps=True,
+         spacing=100)
+    text(s, 680, 584, 524, 64, "Parks stood up to 0.5 off the lot's center line. Now the robot measures the offset "
+         "and slides sideways first: **3 of 3** test parks within 0.06.", size=15.5)
 
 
 def s11_state_machine(prs):
@@ -510,6 +526,7 @@ and a priority. HALT always wins: low battery, frozen camera, the STOP button, l
 Then the maneuvers and recoveries, then stop, parking and leaving, then slow down, and road following last.
 The longer states are sequences of phases. Each phase ends on a camera mark and has a time limit; if the mark never
 comes, the robot searches for the lane or stops, so it never keeps driving on a guess.
+LEAVE_PARKING can also hand over to PARKING: that is park again, the retry, which starts at the centering step.
 The full table and this diagram are in STATE_MACHINE.md, which we kept in step with decision.py.""")
     picture(s, os.path.join(FIG, "fig_state_machine.png"), PAD - 10, 150, w=780)
     table(s, 852, 160, [44, 320], [
@@ -553,16 +570,18 @@ Space or Escape, stops the robot at once.""")
 
 def s13_results(prs):
     s = frame(prs, 13, "04 · Results", "What the runs measured",
-              "60-second runs for road following; three full runs with three cups for avoidance.", notes="""
-Road following: this is the controller the robot drives with, PD steering plus the curve feedforward, with the speed
-set by the curve class. It drove the full minute in both directions, counterclockwise and clockwise, and it was
-faster on average than a constant speed because it speeds up on the straights. If you ask what it is compared to:
+              "60-second runs for road following, three full runs with three cups for avoidance, three test parks.", notes="""
+Road following: PD steering plus the curve feedforward, with the speed set by the curve class. These runs were
+made with an earlier version of it, before the cap on the D term, the lower KD and the prediction, and we did not
+repeat them with the final version. It drove the full minute in both directions, counterclockwise and clockwise,
+and it was faster on average than a constant speed because it speeds up on the straights. If you ask what it is compared to:
 the stock approach, plain P steering at a constant speed, lost the lane after about 20 seconds, and our PD steering
 without the curve model lost it in the sharp counterclockwise curve after 11 seconds. We do not use either of them.
 Avoidance: the first version, distance from the model and phases ended on the tape, came back 5 of 9 times. With the
 distance from the band and phases on the cup, 14 of 18. The final version, with the turn-in point from the crossing
 angle: three runs with three cups, both directions, 21 of 21. That is 7 swerves per run, all back on the lane.
-Parking: in the final tests it parks inside the lot and leaves again, in both directions, without help.""")
+Parking: three test parks with the final version, clockwise, counterclockwise and park again. All three parked
+inside the lines, within 0.06 of the lot's center line; before the centering, parks were up to 0.5 off.""")
     text(s, PAD, 160, 700, 18, "Task 1 · road following", size=12.5, color=FAINT, font=MONO, bold=True, caps=True,
          spacing=150)
     table(s, PAD, 186, [180, 60, 230, 100, 90], [
@@ -577,7 +596,8 @@ Parking: in the final tests it parks inside the lot and leaves again, in both di
         x = PAD + i * 220
         text(s, x, 376, 200, 34, value, size=28, color=INK, bold=True)
         text(s, x, 414, 200, 24, what, size=16.5)
-    caption(s, PAD, 468, 660, "Wobble = standard deviation of lane_x; adaptive = PD + curve feedforward + speed by curve")
+    caption(s, PAD, 468, 660, "Wobble = std of lane_x; adaptive = PD + curve feedforward + speed by curve")
+    caption(s, PAD, 486, 660, "Measured with an earlier version: before the D cap, KD 0.03 and the prediction")
     x = 780
     text(s, x, 160, 436, 18, "Task 2 · back on the lane", size=12.5, color=FAINT, font=MONO, bold=True, caps=True,
          spacing=150)
@@ -595,8 +615,8 @@ Parking: in the final tests it parks inside the lot and leaves again, in both di
     rect(s, PAD, 510, W - 2 * PAD, 1, RULE)
     cw = (W - 2 * PAD - 20) / 2
     text(s, PAD, 524, cw, 24, "Task 5 · parking", size=12.5, color=FAINT, font=MONO, bold=True, caps=True, spacing=150)
-    text(s, PAD, 550, cw, 80, "Parks inside the lot and drives out again, in **both directions**, without help.",
-         size=19)
+    text(s, PAD, 550, cw, 80, "**3 of 3** test parks inside the lines, both directions and park again: within "
+         "**0.06** of the lot's center line (before: up to 0.5).", size=19)
     text(s, PAD + cw + 20, 524, cw, 24, "Task 6 · state machine", size=12.5, color=FAINT, font=MONO, bold=True,
          caps=True, spacing=150)
     text(s, PAD + cw + 20, 550, cw, 80, "One program, nine states. From the cockpit: **leave the lot, drive laps, "
@@ -622,21 +642,23 @@ in the cockpit, it slows down at the lot, turns in and stops with the P in front
 
 def s15_conclusions(prs):
     s = frame(prs, 15, "Conclusions", "What we learned",
-              "This version still has limits: the masks depend on the light, and the wobble is smaller, not gone.",
+              "Limits: the masks depend on the light, the wobble is smaller but not gone, parks stop about 1 cm short.",
               notes="""
 Five lessons. The most important step was the cockpit: before it we guessed, after it we could see what the robot
 saw and which state it was in. Second, the split between models and measurements: a network answers whether there
 is a cup, a mask answers how far and where. Third, without encoders the camera had to be our motion sensor, so every
 maneuver ends on something visible. Fourth, the simpler solution won several times. Fifth, replaying logged runs
 offline caught mistakes before the track, for example a retrained lane model with a constant offset.
-The limits: the color masks depend on the light, and in dim evening light the lot tape was the hardest to see.
+The limits: the color masks depend on the light. For the lot tape in dim evening light we added a second test,
+checked on recorded frames but not yet driven in the dark. The wobble is smaller but not gone, and the robot parks
+about 1 cm short of the perfect position.
 We did the whole project together, at the track, and both of us can explain every part. Thank you, we are happy
 to take questions.""")
     lessons = [("The cockpit", "turned guessing into seeing: most progress came from it"),
                ("Models recognize, masks measure", "the cup distance error taught us this"),
                ("The camera is the motion sensor", "no encoders: every move ends on something visible"),
                ("The simpler solution won", "plain PD over PID; one turn over a correction routine"),
-               ("Replay before the track", "157 offline checks caught a lane model with a constant offset")]
+               ("Replay before the track", "173 offline checks caught a lane model with a constant offset")]
     y = 160
     for i, (t, d) in enumerate(lessons):
         text(s, PAD, y, 40, 30, "%d" % (i + 1), size=26, color=ACCENT, bold=True)
