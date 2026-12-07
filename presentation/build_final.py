@@ -21,7 +21,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FIG = os.path.join(ROOT, "report", "images")
 PHOTO = os.path.join(ROOT, "pictures-finals")
 OUT = os.path.join(ROOT, "presentation", "final.pptx")
-DEMO_VIDEO = "/home/jetbot/usb/videos/final_demo.mp4"  # not in git (STORAGE.md); embedded once it is recorded
+# Not in git (STORAGE.md). Building somewhere else: DEMO_VIDEO=/path/to/demo.mp4 python3 presentation/build_final.py
+DEMO_VIDEO = os.environ.get("DEMO_VIDEO", "/home/jetbot/usb/videos/final_demo.mp4")
 
 # Tape tokens (design/THEME.md, with the 2026-11-02 amendment)
 GROUND, RAISE, INK = "DEDCD5", "EFEEE9", "1B1E23"
