@@ -1,11 +1,48 @@
-# Handover (2026-12-05, final presentation)
+# Handover (2026-12-06, submission ready)
 
-For the next Claude session. Read this, then `CLAUDE.md` (6.1b where what is). The older handover of
-2026-11-30 (parking) follows below this section and is unchanged.
+For the next Claude session. Read this, then `CLAUDE.md` (6.1b where what is). The older handovers follow below
+this section and are unchanged.
 
 **The team wants fast progress and simple solutions. Do not start the next step without the user's go.**
 
-## Start here (2026-12-05): the final presentation, in progress
+## Start here (2026-12-06): development closed, submission assembled
+
+- **Development is closed** (tag `dev-final` = `bc23b06`). No driving, steering or parking changes any more. After
+  the tag only comments, READMEs, the report and the deck changed; offline checks 173 of 173.
+- **The submission** (`JetBot_Project_Guide_Final (rev1).docx` in the repository root) is complete in one folder,
+  `/home/jetbot/usb/submission/`:
+
+  | Guide item | File | Made from |
+  | :- | :- | :- |
+  | 1 PowerPoint with the video | `JetBot_final_presentation.pptx` (45 MB, video on slide 14, plays in PowerPoint) | `presentation/build_final.py` with `final_demo.mp4` present |
+  | 2 Word report with contribution statement | `JetBot_report.docx` | `report/REPORT.md` via pandoc (`report/Human-todos.md`) |
+  | 3 ZIP with code and models | `jetbot_mini_av_2026-12-06.zip` (159 MB, from `1bae347`, 4 `.pth`) | `scripts/build_submission.sh` |
+  | 4 Video on its own | `JetBot_demonstration.mp4` (640x360, 2:04, 40 MB) | the team's recording |
+  | 5 README | `README.md` (also inside the ZIP) | repository root |
+
+  The old `jetbot_mini_av_2026-12-02.zip` moved to `/home/jetbot/usb/submission_old/`.
+- **Video:** `/home/jetbot/usb/videos/final_demo.mp4`, the default of `DEMO_VIDEO` in `build_final.py`. It was
+  committed once in `d8e3cfa` and taken out again in `47f1634` (`*.mp4` is gitignored, `STORAGE.md`).
+- **The deck in git** (`presentation/final.pptx`, 5 MB) is the build without the video, with a placeholder on
+  slide 14: the build with the video is only in the submission folder. `presentation/final.pdf` was removed: the
+  team hands in the pptx. Never edit `final.pptx` by hand: a rebuild overwrites it. After a rebuild on the robot
+  (the video is found, so it is embedded), copy the deck to the submission folder and restore the git version
+  with `git checkout -- presentation/final.pptx`.
+- **Rebuild after a change:** code or README -> `scripts/build_submission.sh` (it takes the last commit) and copy
+  `README.md` again; `REPORT.md` -> pandoc to docx, copy as `JetBot_report.docx`; deck -> as above.
+- **Contribution statement:** stays "we did all together" (the user's decision), although the guide asks to
+  specify each member's tasks.
+
+**Open:**
+
+1. **Upload** the submission folder. The ZIP (159 MB) is over GitHub's 100 MB file limit and the robot has no
+   git-lfs, so the folder cannot go into plain git; the user's fallback is their Google Drive folder, which needs
+   an upload from their own account.
+2. Not part of the final guide: weekly `results/week2`-`week5/summary.md` and `SPEAKING_week5.md` were never made.
+
+# Handover (2026-12-05, final presentation)
+
+## Start notes of 2026-12-05 (final presentation, superseded above)
 
 The final submission guide is `JetBot_Project_Guide_Final (rev1).docx` in the repository root: PowerPoint slides
 with the demo video embedded, a Word report with the contribution statement, a source ZIP, the mp4 and a README.
