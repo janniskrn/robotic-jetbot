@@ -625,7 +625,7 @@ inside the lines, within 0.06 of the lot's center line; before the centering, pa
 
 
 def s14_demo(prs):
-    s = frame(prs, 14, "04 · Results", "Demo: from the lot and back",
+    s = frame(prs, 14, "04 · Results", "Demo",
               "Leave the lot, laps with cups, park at the next lot, all from the cockpit.", notes="""
 This is the full cycle in one run. The robot starts parked in the lot and leaves it. Then it drives laps; watch how
 it brakes in front of each cup, turns out, arcs around it and finds its lane again. When we press Park at next lot
