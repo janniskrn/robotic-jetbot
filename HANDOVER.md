@@ -15,7 +15,7 @@ this section and are unchanged.
   | Guide item | File | Made from |
   | :- | :- | :- |
   | 1 PowerPoint with the video | `JetBot_final_presentation.pptx` (45 MB, video on slide 14, plays in PowerPoint) | `presentation/build_final.py` with `final_demo.mp4` present |
-  | 2 Word report with contribution statement | `JetBot_report.docx` | `report/REPORT.md` via pandoc (`report/Human-todos.md`) |
+  | 2 Report with contribution statement | `JetBot_report.pdf` (13 pages; a PDF, the user's choice: the Word file had errors) | `report/REPORT.md` via pandoc and xelatex (`report/Human-todos.md`) |
   | 3 ZIP with code and models | `jetbot_mini_av_2026-12-06.zip` (159 MB, from `1bae347`, 4 `.pth`) | `scripts/build_submission.sh` |
   | 4 Video on its own | `JetBot_demonstration.mp4` (640x360, 2:04, 40 MB) | the team's recording |
   | 5 README | `README.md` (also inside the ZIP) | repository root |
@@ -29,7 +29,7 @@ this section and are unchanged.
   (the video is found, so it is embedded), copy the deck to the submission folder and restore the git version
   with `git checkout -- presentation/final.pptx`.
 - **Rebuild after a change:** code or README -> `scripts/build_submission.sh` (it takes the last commit) and copy
-  `README.md` again; `REPORT.md` -> pandoc to docx, copy as `JetBot_report.docx`; deck -> as above.
+  `README.md` again; `REPORT.md` -> pandoc to PDF, copy as `JetBot_report.pdf`; deck -> as above.
 - **Contribution statement:** stays "we did all together" (the user's decision), although the guide asks to
   specify each member's tasks.
 
